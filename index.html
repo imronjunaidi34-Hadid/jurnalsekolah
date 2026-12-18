@@ -1702,7 +1702,7 @@ function applyServer(){
 }
 function onWriteErr(e){
   if(warned)return;warned=true;
-  toast(e&&e.code==="invalid_argument"?"Tidak punya izin menyimpan. Minta pemilik membagikan sebagai Kontributor.":"Gagal menyimpan ke server. Coba lagi nanti.");
+  alert("TULIS: "+((e&&(e.message||e.code))||"tidak diketahui")+(e&&e.details?" | "+e.details:"")+(e&&e.hint?" | "+e.hint:""));
   setTimeout(function(){warned=false;},8000);
 }
 function queue(path,fn,undo){
@@ -1834,7 +1834,7 @@ function makeSbDb(){
       var l={rows:{},emit:function(){ok({metadata:{fromCache:false},docs:Object.keys(l.rows).map(function(k){var r=l.rows[k];return {id:r.id,data:function(){return r.data;}};})});}};
       (lis[col]=lis[col]||[]).push(l);ensureCh();
       var load=function(){SB.from("docs").select("id,data").eq("col",col).then(function(r){
-        if(r.error){if(bad)bad({code:"error",message:r.error.message});return;}
+        if(r.error){alert("BACA ("+col+"): "+r.error.message);if(bad)bad({code:"error",message:r.error.message});return;}
         l.rows={};r.data.forEach(function(x){l.rows[x.id]={id:x.id,data:x.data};});l.emit();
       });};
       load();
