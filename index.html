@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b55"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <title>SMP Darul Fikar Al Latifi</title>
 <meta name="claude:search" content="Aplikasi manajemen sekolah untuk guru SMP Darul Fikar Al Latifi Poncokusumo. Isinya login guru dengan kata sandi, dashboard guru, paket ujian dengan token, jadwal ujian, absen guru sekali sehari dengan selfie, presensi mengajar mingguan, absen siswa (hadir, sakit, izin, alpa), jurnal pembelajaran dengan daftar nilai formatif, sumatif dan SAS, sarpras (pinjam barang, lapor kerusakan, booking lab komputer), lapor izin dan tugas, serta kelola materi. Tampilan hijau teduh, mirip portal sekolah atau LMS.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -263,6 +268,7 @@ body.locked .app{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
+</head><body>
 <div class="app">
   <aside class="side">
     <div class="brand">
@@ -295,6 +301,9 @@ body.locked .app{display:none}
 
 <script>
 (function(){
+var SB_ON=(typeof SB_URL!=="undefined"&&SB_URL&&typeof SB_KEY!=="undefined"&&SB_KEY&&window.supabase&&!(window.claude&&window.claude.use));
+var SB=null;
+if(SB_ON){try{SB=window.supabase.createClient(SB_URL,SB_KEY);}catch(e){SB_ON=false;}}
 "use strict";
 var KEY="esmo-darul-fikar-v2";
 var KELAS=["7-A","7-B","8","9"];
@@ -955,7 +964,7 @@ function legerHtml(k){
   var d=legerData(k),kk=S.nilaiCfg.kktp,w=waliOf(k).map(function(g){return g.nama;}).join(", ");
   var th=["No","NIS","Nama siswa","L/P"].concat(d.cols,["Jumlah","Rata-rata","Rank"]).map(function(x){return '<th>'+esc(x)+'</th>';}).join("");
   var tb=d.rows.map(function(r){return '<tr><td>'+r.n+'</td><td>'+esc(r.s.nis||"")+'</td><td class="l">'+esc(r.s.nama)+'</td><td>'+esc(r.s.jk||"")+'</td>'+r.vals.map(function(v){return '<td'+(v!=null&&v<kk?' class="low"':'')+'>'+(v==null?'':v)+'</td>';}).join("")+'<td>'+(r.sum==null?'':r.sum)+'</td><td>'+(r.avg==null?'':r.avg.toFixed(1))+'</td><td>'+(r.rank==null?'':r.rank)+'</td></tr>';}).join("");
-  return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger nilai kelas '+esc(k)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0}p{margin:2px 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;text-align:center}td.l{text-align:left}th{background:#eee}.low{color:#b00;font-weight:700}</style></head><body><h1>Leger Nilai Kelas '+esc(k)+'</h1><p>Sekolah ESMO Darul Fikar Al-Latifi'+(w?' · Wali kelas: '+esc(w):'')+' · KKTP '+kk+'</p><table><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></body></html>';
+  return '<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Leger nilai kelas '+esc(k)+'</title><style>@page{size:A4 landscape;margin:12mm}body{font:12px/1.4 Arial,sans-serif;color:#111;margin:16px}h1{font-size:16px;margin:0}p{margin:2px 0 10px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #555;padding:3px 5px;text-align:center}td.l{text-align:left}th{background:#eee}.low{color:#b00;font-weight:700}</style></head><body><h1>Leger Nilai Kelas '+esc(k)+'</h1><p>SMP DARUL FIKAR AL LATIFI PONCOKUSUMO'+(w?' · Wali kelas: '+esc(w):'')+' · KKTP '+kk+'</p><table><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></body></html>';
 }
 function saveFile(name,data){
   var cl=window.claude;
@@ -1793,7 +1802,7 @@ function startDb(db){
 $view.addEventListener("input",function(e){if(e.target.closest&&e.target.closest("form"))formDirty=true;});
 (function(){
   var cl=window.claude;
-  if(!cl||!cl.use){renderStatus();return;}
+  if(!cl||!cl.use){renderStatus();if(SB_ON){canWrite=true;isEditor=true;}return;}
   Promise.resolve().then(function(){return cl.use("user");}).catch(function(){return null;}).then(function(u){
     if(!u)return;
     return Promise.all([u.me(),u.can("data.write"),u.canEdit()]).then(function(r){
@@ -1805,6 +1814,38 @@ $view.addEventListener("input",function(e){if(e.target.closest&&e.target.closest
     if(db)startDb(db);else renderStatus();
   }).catch(function(){renderStatus();});
 })();
+
+/* ---------- Supabase (hosting GitHub Pages) ---------- */
+function makeSbDb(){
+  var lis={},ch=null;
+  function ensureCh(){
+    if(ch)return;
+    ch=SB.channel("docs-all").on("postgres_changes",{event:"*",schema:"public",table:"docs"},function(p){
+      var row=p.eventType==="DELETE"?p.old:p.new;if(!row||!lis[row.col])return;
+      lis[row.col].forEach(function(l){
+        if(p.eventType==="DELETE")delete l.rows[row.id];else l.rows[row.id]={id:row.id,data:row.data};
+        l.emit();
+      });
+    }).subscribe();
+  }
+  function chk(r){if(r&&r.error)throw r.error;return r;}
+  return {
+    collection:function(col){return {onSnapshot:function(ok,bad){
+      var l={rows:{},emit:function(){ok({metadata:{fromCache:false},docs:Object.keys(l.rows).map(function(k){var r=l.rows[k];return {id:r.id,data:function(){return r.data;}};})});}};
+      (lis[col]=lis[col]||[]).push(l);ensureCh();
+      var load=function(){SB.from("docs").select("id,data").eq("col",col).then(function(r){
+        if(r.error){if(bad)bad({code:"error",message:r.error.message});return;}
+        l.rows={};r.data.forEach(function(x){l.rows[x.id]={id:x.id,data:x.data};});l.emit();
+      });};
+      load();
+      document.addEventListener("visibilitychange",function(){if(!document.hidden)load();});
+    }};},
+    doc:function(path){var i=path.indexOf("/"),col=path.slice(0,i),id=path.slice(i+1);return {
+      set:function(d){return SB.from("docs").upsert({col:col,id:id,data:d}).then(chk);},
+      delete:function(){return SB.from("docs").delete().eq("col",col).eq("id",id).then(chk);}
+    };}
+  };
+}
 /* ---------- Login ---------- */
 var PW_HASH="c820c0906a1d840604a1f2ce7196bda86446e826b3bb5237862543abce48f284";
 var locked=false,lgTry=0,lgBlock=0,authMem=false,meMem="";
@@ -1837,22 +1878,46 @@ document.getElementById("lgForm").onsubmit=function(e){
   sha256hex((own?role+":":"")+document.getElementById("lgPw").value,function(h){
     if(h===null)return err.textContent="Browser ini tidak mendukung login. Buka dengan Chrome atau Safari terbaru.";
     if(h!==want){lgTry++;if(lgTry>=5){lgBlock=Date.now()+30000;lgTry=0;}return err.textContent="Kata sandi salah.";}
-    lgTry=0;err.textContent="";meMem=sel.value;
-    try{localStorage.setItem("esmo-auth","1");localStorage.setItem("esmo-me",sel.value);}catch(x){authMem=true;}
-    document.getElementById("lgPw").value="";
-    locked=false;document.body.classList.remove("locked");document.getElementById("login").hidden=true;
-    applyMe();render();window.scrollTo(0,0);
+    var pwTyped=document.getElementById("lgPw").value;
+    function finish(){
+      lgTry=0;err.textContent="";meMem=sel.value;
+      try{localStorage.setItem("esmo-auth","1");localStorage.setItem("esmo-me",sel.value);}catch(x){authMem=true;}
+      document.getElementById("lgPw").value="";
+      locked=false;document.body.classList.remove("locked");document.getElementById("login").hidden=true;
+      if(SB_ON&&!DB)startDb(makeSbDb());
+      applyMe();render();window.scrollTo(0,0);
+    }
+    if(!SB_ON)return finish();
+    if(own){
+      SB.auth.getSession().then(function(r){
+        if(r.data&&r.data.session)finish();
+        else err.textContent="Masuk sekali dulu memakai kata sandi guru bersama, lalu pilih nama ini lagi.";
+      });
+      return;
+    }
+    err.textContent="Menghubungkan ke server…";
+    SB.auth.signInWithPassword({email:SB_EMAIL,password:pwTyped}).then(function(r){
+      if(r.error){err.textContent="Gagal terhubung ke server: "+r.error.message;return;}
+      finish();
+    },function(){err.textContent="Server tidak terjangkau. Periksa internet.";});
   });
 };
 document.getElementById("logoutBtn").onclick=function(){
   try{localStorage.removeItem("esmo-auth");}catch(e){}
+  if(SB_ON)try{SB.auth.signOut();}catch(e){}
   authMem=false;closeModal();showLogin();
+  if(SB_ON)setTimeout(function(){location.reload();},150);
 };
 ["logoSide","logoLogin"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=LOGO;});
 rebuildMapel();applyMe();
 renderStatus();
-if(isAuthed())render();else showLogin();
+if(SB_ON){
+  SB.auth.getSession().then(function(r){
+    if(r.data&&r.data.session&&isAuthed()){startDb(makeSbDb());applyMe();render();}
+    else showLogin();
+  },function(){showLogin();});
+}else if(isAuthed())render();else showLogin();
 })();
 </script>
-
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body></html>
