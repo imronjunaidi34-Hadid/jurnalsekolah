@@ -909,10 +909,33 @@ function bindIzin(){
 }
 
 /* ---------- Materi ---------- */
+var MAT_ACC=".pdf,.doc,.docx,.ppt,.pptx,.mp4,.webm,.mov";
+function canMat(m){return myRole()==="admin"||!m.oleh||m.oleh===GURU.nama;}
+function matCell(m){
+  var b=berkasOf("mat~"+m.id),ed=canMat(m),a=[];
+  if(b)a.push('<button class="btn sm" data-mdl="'+esc(m.id)+'" type="button">Unduh</button>');
+  if(m.url)a.push('<a class="btn ghost sm" href="'+esc(m.url)+'" target="_blank" rel="noopener">Buka tautan</a>');
+  if(ed)a.push('<label class="btn ghost sm" style="cursor:pointer">'+ic("plus",14)+' '+(b?'Ganti':'Upload')+'<input type="file" class="mup" data-mid="'+esc(m.id)+'" accept="'+MAT_ACC+'" hidden aria-label="Upload berkas materi"></label>');
+  if(b&&ed)a.push('<button class="btn danger sm" data-mrf="'+esc(m.id)+'" type="button">Hapus berkas</button>');
+  return (b?'<span class="pill ok">'+esc(b.nama)+'</span> <span class="sub">'+Math.round(b.size/1024)+' KB</span>':'<span class="sub">'+(m.url?'Hanya tautan':'Belum ada berkas')+'</span>')+
+    '<div class="acts" style="justify-content:flex-start;margin-top:6px">'+a.join("")+'</div>';
+}
+function simpanBerkasMat(m,f,done){
+  if(f.size>BERKAS_MAX){toast("Berkas maksimal 700 KB. Untuk video atau file besar, tempel tautan Drive/YouTube.");return done&&done(false);}
+  var rd=new FileReader();
+  rd.onload=function(){
+    var id="mat~"+m.id,i=S.berkas.findIndex(function(x){return x.id===id;});
+    var d={id:id,gid:GURU.id,sem:"",kode:"materi",nama:f.name,tipe:f.type,size:f.size,data:String(rd.result),tgl:iso(new Date()),oleh:GURU.nama};
+    if(i<0)S.berkas.push(d);else S.berkas[i]=d;
+    save();toast("Berkas diunggah");done&&done(true);
+  };
+  rd.onerror=function(){toast("Gagal membaca berkas");done&&done(false);};
+  rd.readAsDataURL(f);
+}
 function vMateri(){
-  return '<div class="head"><div><h1>Kelola materi</h1><p>Kelola modul PDF atau video dan generate soal ujian.</p></div><button class="btn" id="newMateri" type="button">'+ic("plus",18)+' Materi baru</button></div>'+
-   '<section class="card"><div class="tw"><table><thead><tr><th>Materi</th><th>Tingkat &amp; mapel</th><th>Soal aktif</th><th>Pembaca</th><th></th></tr></thead><tbody>'+
-   (S.materi.length?S.materi.map(function(m){return '<tr><td><b>'+esc(m.judul)+'</b><br><span class="sub">'+esc(m.tipe)+'</span></td><td>'+esc(m.mapel)+'<br><span class="pill cls">Kelas '+esc(m.kelas)+'</span></td><td><span class="pill ok">'+m.soal+' soal</span></td><td class="big">'+m.baca+'</td><td><button class="btn danger sm" data-dm="'+m.id+'" type="button">Hapus</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty">Belum ada materi.</td></tr>')+
+  return '<div class="head"><div><h1>Kelola materi</h1><p>Unggah modul PDF, Word, PowerPoint, atau video, lalu unduh kapan saja. File besar bisa lewat tautan.</p></div><button class="btn" id="newMateri" type="button">'+ic("plus",18)+' Materi baru</button></div>'+
+   '<section class="card"><div class="tw"><table><thead><tr><th>Materi</th><th>Tingkat &amp; mapel</th><th>Soal aktif</th><th>Diunduh</th><th>Berkas</th><th></th></tr></thead><tbody>'+
+   (S.materi.length?S.materi.map(function(m){return '<tr><td><b>'+esc(m.judul)+'</b><br><span class="sub">'+esc(m.tipe)+(m.oleh?' · '+esc(m.oleh):'')+'</span></td><td>'+esc(m.mapel)+'<br><span class="pill cls">Kelas '+esc(m.kelas)+'</span></td><td><span class="pill ok">'+m.soal+' soal</span></td><td class="big">'+m.baca+'</td><td>'+matCell(m)+'</td><td>'+(canMat(m)?'<button class="btn danger sm" data-dm="'+esc(m.id)+'" type="button">Hapus</button>':'')+'</td></tr>';}).join(""):'<tr><td colspan="6" class="empty">Belum ada materi.</td></tr>')+
    '</tbody></table></div></section>';
 }
 function bindMateri(){
@@ -923,18 +946,36 @@ function bindMateri(){
      '<div class="field"><label for="mKelas">Kelas</label><select id="mKelas">'+optList(KELAS)+'</select></div>'+
      '<div class="field"><label for="mTipe">Jenis</label><select id="mTipe"><option>PDF</option><option>Word</option><option>PowerPoint</option><option>Video</option></select></div>'+
      '<div class="field"><label for="mSoal">Jumlah soal</label><input type="number" id="mSoal" min="0" max="200" value="0"></div></div>'+
+     '<div class="field"><label for="mFile">Upload berkas (PDF, Word, PPT, video; maks. 700 KB)</label><input type="file" id="mFile" accept="'+MAT_ACC+'"></div>'+
+     '<div class="field"><label for="mUrl">Atau tautan (Drive, YouTube; untuk file besar)</label><input type="text" id="mUrl" placeholder="https://..."></div>'+
      '<p class="err" id="mErr"></p><div class="tools"><button class="btn" type="submit">Simpan materi</button><button class="btn ghost" type="button" id="mBatal">Batal</button></div></form>');
     document.getElementById("mBatal").onclick=closeModal;
     document.getElementById("fm").onsubmit=function(e){
-      e.preventDefault();var j=document.getElementById("mJudul").value.trim();
-      if(!j)return document.getElementById("mErr").textContent="Isi judul materi.";
-      S.materi.unshift({id:uid(),judul:j,mapel:document.getElementById("mMapel").value,kelas:document.getElementById("mKelas").value,soal:+document.getElementById("mSoal").value||0,baca:0,tipe:document.getElementById("mTipe").value});
-      save();closeModal();render();toast("Materi disimpan");
+      e.preventDefault();
+      var g=function(i){return document.getElementById(i);},j=g("mJudul").value.trim(),url=g("mUrl").value.trim(),f=g("mFile").files[0];
+      if(!j)return g("mErr").textContent="Isi judul materi.";
+      if(url&&!/^https?:\/\//i.test(url))return g("mErr").textContent="Tautan harus diawali http:// atau https://";
+      if(f&&f.size>BERKAS_MAX)return g("mErr").textContent="Berkas lebih dari 700 KB. Tempel tautan Drive/YouTube sebagai gantinya.";
+      var m={id:uid(),judul:j,mapel:g("mMapel").value,kelas:g("mKelas").value,soal:+g("mSoal").value||0,baca:0,tipe:g("mTipe").value,url:url,oleh:GURU.nama};
+      S.materi.unshift(m);save();closeModal();
+      if(f)simpanBerkasMat(m,f,function(){render();});else{render();toast("Materi disimpan");}
     };
   };
+  $view.querySelectorAll(".mup").forEach(function(el){el.onchange=function(){
+    var m=S.materi.find(function(x){return x.id===el.dataset.mid;}),f=el.files[0];
+    if(!m||!f||!canMat(m))return;
+    simpanBerkasMat(m,f,function(){render();});};});
+  $view.querySelectorAll("[data-mdl]").forEach(function(b){b.onclick=function(){
+    var m=S.materi.find(function(x){return x.id===b.dataset.mdl;}),x=berkasOf("mat~"+b.dataset.mdl);
+    if(!x)return;saveFile(x.nama,dataUrlBlob(x.data));
+    if(m){m.baca=(m.baca||0)+1;save();}};});
+  $view.querySelectorAll("[data-mrf]").forEach(function(b){b.onclick=function(){
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
+    S.berkas=S.berkas.filter(function(x){return x.id!=="mat~"+b.dataset.mrf;});save();render();toast("Berkas dihapus");};});
   $view.querySelectorAll("[data-dm]").forEach(function(b){b.onclick=function(){
     if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
-    S.materi=S.materi.filter(function(x){return x.id!==b.dataset.dm;});save();render();toast("Materi dihapus");};});
+    var id=b.dataset.dm;S.materi=S.materi.filter(function(x){return x.id!==id;});
+    S.berkas=S.berkas.filter(function(x){return x.id!=="mat~"+id;});save();render();toast("Materi dihapus");};});
 }
 
 /* ---------- Leger nilai ---------- */
@@ -1290,9 +1331,11 @@ function admProg(g){
 var BERKAS_MAX=700*1024;
 function berkasOf(id){return S.berkas.find(function(x){return x.id===id;});}
 function berkasCell(a,edit){
-  var b=berkasOf(a.id);
-  if(b)return '<div style="min-width:120px"><span class="pill ok">'+esc(b.nama)+'</span><br><span class="sub">'+Math.round(b.size/1024)+' KB</span><br><div class="acts"><button class="btn ghost sm" data-xdl="'+esc(a.id)+'" type="button">Unduh</button>'+(edit?'<button class="btn danger sm" data-xrm="'+esc(a.id)+'" type="button">Hapus</button>':'')+'</div></div>';
-  return edit?'<input type="file" class="abf" aria-label="Unggah berkas" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png" style="max-width:150px">':'<span class="sub">Belum ada</span>';
+  var b=berkasOf(a.id),
+  up=edit?'<label class="btn ghost sm" style="cursor:pointer">'+ic("plus",14)+' '+(b?'Ganti':'Upload')+'<input type="file" class="abf" hidden aria-label="Unggah berkas" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png"></label>':'';
+  if(b)return '<div style="min-width:150px"><span class="pill ok">'+esc(b.nama)+'</span> <span class="sub">'+Math.round(b.size/1024)+' KB</span>'+
+    '<div class="acts" style="justify-content:flex-start;margin-top:6px"><button class="btn sm" data-xdl="'+esc(a.id)+'" type="button">Unduh</button>'+up+(edit?'<button class="btn danger sm" data-xrm="'+esc(a.id)+'" type="button">Hapus</button>':'')+'</div></div>';
+  return edit?up:'<span class="sub">Belum ada</span>';
 }
 function vAdmin(){
   var mgr=can("izinSetuju"),tid=(mgr&&admGuru)?admGuru:GURU.id,tg=S.guru.find(function(x){return x.id===tid;})||S.guru.find(function(x){return x.id===GURU.id;})||S.guru[0];
@@ -1895,17 +1938,18 @@ function openRiwayat(){
   function draw(){
     var v=document.getElementById("rwBln").value||ym,y=+v.slice(0,4),m=+v.slice(5,7),nd=new Date(y,m,0).getDate();
     var gs=mgr?S.guru:S.guru.filter(function(g){return g.id===GURU.id;});
-    var th='<th style="text-align:left;position:sticky;left:0;background:var(--surface-2)">Guru</th>';
-    for(var d=1;d<=nd;d++){var dt=new Date(y,m-1,d),we=dt.getDay()===0||dt.getDay()===6;th+='<th style="padding:4px 3px;font-size:10px;'+(we?'color:var(--bad)':'')+'">'+d+'</th>';}
-    th+='<th>Hadir</th>';
+    var HS='position:sticky;top:0;z-index:2;background:var(--surface-2);';
+    var th='<th style="text-align:left;position:sticky;left:0;top:0;z-index:3;background:var(--surface-2)">Guru</th>';
+    for(var d=1;d<=nd;d++){var dt=new Date(y,m-1,d),we=dt.getDay()===0||dt.getDay()===6;th+='<th style="'+HS+'padding:4px 3px;font-size:10px;'+(we?'color:var(--bad)':'')+'">'+d+'</th>';}
+    th+='<th style="'+HS+'">Hadir</th>';
     var rows=gs.map(function(g){
       var c=0,tds='';
       for(var d=1;d<=nd;d++){var a=absenOf(g.nama,y+"-"+pad(m)+"-"+pad(d));if(a)c++;tds+='<td style="padding:4px 3px;font-size:11px;text-align:center'+(a?';background:var(--ok-soft);color:var(--ok);font-weight:700':'')+'" title="'+(a?esc(a.jam):'')+'">'+(a?'✓':'')+'</td>';}
-      return '<tr><td style="position:sticky;left:0;background:var(--surface);white-space:nowrap;padding:4px 8px"><b>'+esc(g.nama)+'</b></td>'+tds+'<td style="text-align:center;padding:4px 6px"><b>'+c+'</b></td></tr>';
+      return '<tr><td style="position:sticky;left:0;z-index:1;background:var(--surface);white-space:nowrap;padding:4px 8px"><b>'+esc(g.nama)+'</b></td>'+tds+'<td style="text-align:center;padding:4px 6px"><b>'+c+'</b></td></tr>';
     }).join("");
     var adm=myRole()==="admin";
     var mine=S.absenGuru.filter(function(a){return (adm||a.nama===GURU.nama)&&a.tgl.slice(0,7)===v;}).sort(function(a,b){return a.tgl<b.tgl?1:-1;});
-    document.getElementById("rwOut").innerHTML='<div class="tw" style="max-height:50vh"><table style="font-size:12px"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td>Belum ada data guru.</td></tr>')+'</tbody></table></div>'+
+    document.getElementById("rwOut").innerHTML='<div class="tw" style="max-height:50vh;overflow:auto"><table style="font-size:12px"><thead><tr>'+th+'</tr></thead><tbody>'+(rows||'<tr><td>Belum ada data guru.</td></tr>')+'</tbody></table></div>'+
       '<p class="sub" style="margin:10px 0 4px"><b>'+(adm?'Semua catatan absen bulan ini':'Absen saya bulan ini')+': '+mine.length+'</b></p>'+(mine.length?'<ul style="margin:0;padding:0;list-style:none">'+mine.map(function(a){return '<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><span>'+esc(fmtShort(a.tgl))+' pukul '+esc(a.jam)+(adm?' · '+esc(a.nama):'')+'</span><button class="btn danger sm" data-rwd="'+esc(a.id)+'" type="button">Hapus</button></li>';}).join("")+'</ul>':'<p class="sub">Belum ada absen.</p>');
     [].slice.call(document.querySelectorAll("[data-rwd]")).forEach(function(b){b.onclick=function(){
       if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
