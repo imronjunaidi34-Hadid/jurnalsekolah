@@ -284,6 +284,8 @@ nav.menu a .nb{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-
 .nrow.new{border-color:var(--primary);background:var(--primary-soft)}
 .nrow .ni{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);color:var(--primary)}
 .nrow b{display:block;font-size:14px}.nrow span.d{display:block;color:var(--muted);font-size:13px}
+.jp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.jp-big{display:block;font-size:17px;line-height:1.35;margin-top:2px}.jpd{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;margin:0;min-width:0}.jpd legend{font-weight:700;padding:0 6px}
+@media (max-width:560px){.jp-grid{grid-template-columns:1fr}}
 .nlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 main>*{animation:rise .22s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -580,6 +582,8 @@ function ensure(){
   if(!S.guru)S.guru=seedGuru();
   if(S.piketId===undefined)S.piketId="";
   if(!S.piketIds)S.piketIds=S.piketId?[S.piketId]:[];
+  if(!S.jp||!S.jp.days)S.jp=jpDefault();
+  if(S.piketDay===undefined)S.piketDay="";
   if(!S.absenGuru)S.absenGuru=[];
   if(!S.absenSiswa)S.absenSiswa=[];
   if(!S.siswa){var n=seedNil();S.siswa=n.siswa;S.nilai=n.nilai;S.jurnal=n.jurnal;S.nilaiCfg=n.cfg;}
@@ -717,7 +721,7 @@ function vBeranda(){
    ["guru","user","Data guru","Nama guru, mata pelajaran, wali kelas, dan guru piket",""]
   ];
   return '<div class="head" style="align-items:center"><div style="display:flex;gap:14px;align-items:center;min-width:0"><img class="logo" src="'+LOGO+'" alt="Logo sekolah" width="72" height="64"><div><p style="margin:0 0 2px;font-weight:600;color:var(--primary)">Selamat datang, '+esc(GURU.nama)+'</p><h1>Dashboard guru</h1><p style="margin:2px 0 0"><b>'+SEKOLAH+'</b><br>'+esc(fmtLong(today))+'</p></div></div>'+
-   '<div class="meta"><span class="pill dark">Role: '+ROLE_LBL[myRole()]+'</span>'+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+'<span class="pill cls">Piket: '+esc(piketName()||"belum diatur")+'</span></div></div>'+
+   '<div class="meta"><span class="pill dark">Role: '+ROLE_LBL[myRole()]+'</span>'+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+jpPills()+'</div></div>'+
    vLive()+absenStrip()+
    '<div class="stats">'+
      '<div class="stat"><b>'+(S.absenGuru||[]).filter(function(a){return a.tgl===today;}).length+'/'+S.guru.length+'</b><span>Guru sudah absen hari ini</span></div>'+
@@ -729,6 +733,82 @@ function vBeranda(){
      '<div class="stat"><b>'+rsk+'</b><span>Kerusakan belum selesai</span></div>'+
    '</div>'+
    '<div class="tiles">'+tiles.map(function(t){return '<a class="tile '+t[4]+'" href="#'+t[0]+'"><div class="ic">'+ic(t[1],22)+'</div><b>'+t[2]+'</b><span>'+t[3]+'</span></a>';}).join("")+'</div>';
+}
+
+
+/* ---------- Jadwal piket & seragam ---------- */
+var HARI_L=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+function jpDefault(){return {auto:true,
+  days:{"1":["g7","g9","g6"],"2":["g8","g11","g15"],"3":["g14","g12"],"4":["g4","g10","g13"],"5":["g2","g5"]},
+  seragam:{"1":"Maron","2":"Maron","3":"Hitam putih","4":["Hijau","Abu-abu","Hijau","Abu-abu","Batik bebas"],"5":"Bebas rapi"},
+  tugas:["Masuk pukul 06.30","Mendampingi pembiasaan pagi","Mengisi jam kosong","Mengkoordinir MBG","Membersihkan area kantor"]};}
+function jpNames(ids){return (ids||[]).map(function(id){var g=S.guru.find(function(x){return x.id===id;});return g?g.nama.replace(/,.*$/,""):"";}).filter(Boolean);}
+function piketAuto(){
+  if(!S.jp||!S.jp.auto)return false;
+  var now=new Date(),wd=now.getDay(),today=iso(now);
+  if(wd<1||wd>5||S.piketDay===today)return false;
+  var ids=((S.jp.days||{})[wd]||[]).filter(function(id){return S.guru.some(function(g){return g.id===id;});});
+  S.piketDay=today;S.piketIds=ids;S.piketId=ids[0]||"";return true;
+}
+function jpTarget(){var d=new Date(),n=0;while((d.getDay()===0||d.getDay()===6)&&n<3){d.setDate(d.getDate()+1);n++;}return {d:d,later:n>0};}
+function seragamFor(d){
+  var v=(S.jp.seragam||{})[d.getDay()];
+  if(Array.isArray(v)){var w=Math.min(v.length,Math.ceil(d.getDate()/7));return {t:v[w-1]||"-",note:"minggu ke-"+w};}
+  return {t:v||"-",note:""};
+}
+function jpPills(){
+  var T=jpTarget(),wd=T.d.getDay(),sg=seragamFor(T.d),live=T.later?jpNames((S.jp.days||{})[wd]):jpNames(S.piketIds);
+  return '<span class="pill cls">Piket '+(T.later?esc(HARI_L[wd]):'hari ini')+': '+esc(live.join(", ")||"belum diatur")+'</span><span class="pill cls">Seragam '+(T.later?esc(HARI_L[wd]):'hari ini')+': '+esc(sg.t)+'</span>';
+}
+function jpCard(){
+  var T=jpTarget(),wd=T.d.getDay(),sg=seragamFor(T.d),pk=jpNames((S.jp.days||{})[wd]);
+  var live=(!T.later)?jpNames(S.piketIds):pk;
+  var lbl=HARI_L[wd]+(T.later?" (hari sekolah berikutnya)":" (hari ini)");
+  var rows=[1,2,3,4,5].map(function(h){return '<tr'+(h===wd?' style="font-weight:700"':'')+'><td>'+HARI_L[h]+'</td><td>'+esc(jpNames(S.jp.days[h]).join(" · ")||"-")+'</td></tr>';}).join("");
+  var sr=[1,2,3,4,5].map(function(h){var v=S.jp.seragam[h];return '<tr'+(h===wd?' style="font-weight:700"':'')+'><td>'+HARI_L[h]+'</td><td>'+(Array.isArray(v)?v.map(function(x,i){return 'Minggu '+(i+1)+': '+esc(x);}).join("<br>"):esc(v||"-"))+'</td></tr>';}).join("");
+  var tg=(S.jp.tugas||[]).length?'<h3 style="margin:14px 0 6px;font-size:14px">Tugas guru piket</h3><ol style="margin:0;padding-left:20px">'+S.jp.tugas.map(function(t){return '<li>'+esc(t)+'</li>';}).join("")+'</ol>':'';
+  return '<section class="card jp"><div class="jp-grid">'+
+    '<div><span class="mini">Guru piket · '+esc(lbl)+'</span><b class="jp-big">'+esc(live.join(", ")||"Belum diatur")+'</b></div>'+
+    '<div><span class="mini">Seragam · '+esc(HARI_L[wd])+'</span><b class="jp-big">'+esc(sg.t)+'</b>'+(sg.note?'<span class="sub"> ('+esc(sg.note)+')</span>':'')+'</div></div>'+
+    '<details open style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Jadwal piket &amp; seragam sepekan</summary>'+
+      '<div class="tw" style="margin-top:10px"><table><thead><tr><th>Hari</th><th>Guru piket</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+      '<div class="tw" style="margin-top:10px"><table><thead><tr><th>Hari</th><th>Seragam</th></tr></thead><tbody>'+sr+'</tbody></table></div>'+tg+
+      '<p class="sub" style="margin:10px 0 0">Seragam Kamis mengikuti minggu ke berapa dalam bulan.'+(S.jp.auto?' Guru piket terisi otomatis tiap pagi sesuai jadwal dan masih bisa diubah manual di Presensi guru.':'')+'</p>'+
+      (can("piket")?'<div class="tools" style="margin-top:10px"><button class="btn" id="jpEdit" type="button">Atur jadwal</button></div>':'')+
+    '</details></section>';
+}
+function bindJp(){
+  var b=document.getElementById("jpEdit");if(b)b.onclick=openJp;
+}
+function openJp(){
+  if(!can("piket"))return;
+  var J=S.jp;
+  var days=[1,2,3,4,5].map(function(h){
+    var ids=J.days[h]||[];
+    return '<fieldset class="jpd"><legend>'+HARI_L[h]+'</legend><div class="meta" style="flex-wrap:wrap;gap:6px">'+S.guru.map(function(g){var on=ids.indexOf(g.id)>=0;return '<label class="pill '+(on?'warn':'')+'" style="cursor:pointer;gap:6px;display:inline-flex;align-items:center"><input type="checkbox" data-jd="'+h+'" value="'+esc(g.id)+'"'+(on?' checked':'')+'> '+esc(g.nama.replace(/,.*$/,""))+'</label>';}).join("")+'</div></fieldset>';
+  }).join("");
+  var sg=J.seragam||{},k=sg["4"]||[];
+  openModal('<h2>Atur jadwal piket &amp; seragam</h2><form class="form" id="jpf" novalidate>'+
+    '<label class="pill" style="cursor:pointer;display:inline-flex;gap:8px;align-items:center;align-self:flex-start"><input type="checkbox" id="jpAuto"'+(J.auto?' checked':'')+'> Isi guru piket otomatis tiap hari</label>'+
+    days+
+    '<h3 style="margin:8px 0 0;font-size:15px">Seragam</h3>'+
+    '<div class="field"><label for="jpS1">Senin</label><input id="jpS1" type="text" value="'+esc(sg["1"]||"")+'"></div>'+
+    '<div class="field"><label for="jpS2">Selasa</label><input id="jpS2" type="text" value="'+esc(sg["2"]||"")+'"></div>'+
+    '<div class="field"><label for="jpS3">Rabu</label><input id="jpS3" type="text" value="'+esc(sg["3"]||"")+'"></div>'+
+    [0,1,2,3,4].map(function(i){return '<div class="field"><label for="jpK'+i+'">Kamis minggu ke-'+(i+1)+'</label><input id="jpK'+i+'" type="text" value="'+esc(k[i]||"")+'"></div>';}).join("")+
+    '<div class="field"><label for="jpS5">Jumat</label><input id="jpS5" type="text" value="'+esc(sg["5"]||"")+'"></div>'+
+    '<div class="field"><label for="jpT">Tugas guru piket, satu per baris</label><textarea id="jpT" rows="5">'+esc((J.tugas||[]).join("\n"))+'</textarea></div>'+
+    '<div class="tools"><button class="btn" type="submit">Simpan</button><button class="btn ghost" type="button" id="jpX">Batal</button></div></form>');
+  document.getElementById("jpX").onclick=closeModal;
+  document.getElementById("jpf").onsubmit=function(ev){
+    ev.preventDefault();var v=function(id){return document.getElementById(id).value.trim();};
+    var d={};[1,2,3,4,5].forEach(function(h){d[h]=[].slice.call($modal.querySelectorAll('[data-jd="'+h+'"]')).filter(function(c){return c.checked;}).map(function(c){return c.value;});});
+    var kam=[0,1,2,3,4].map(function(i){return v("jpK"+i);}).filter(Boolean);
+    S.jp={auto:document.getElementById("jpAuto").checked,days:d,
+      seragam:{"1":v("jpS1"),"2":v("jpS2"),"3":v("jpS3"),"4":kam,"5":v("jpS5")},
+      tugas:document.getElementById("jpT").value.split("\n").map(function(x){return x.trim();}).filter(Boolean)};
+    S.piketDay="";piketAuto();save();applyMe();closeModal();render();toast("Jadwal piket & seragam disimpan");
+  };
 }
 
 /* ---------- Ujian ---------- */
@@ -1529,7 +1609,7 @@ function vGuru(){
     '<tr><td><b>Guru piket</b></td><td>Tambahan di atas perannya: lihat laporan izin, catat hadir guru, kelola sarpras. Diatur di menu Presensi guru.</td></tr>'+
     '</tbody></table></div></section>';
   return '<div class="head"><div><h1>Guru &amp; hak akses</h1><p>Nama guru, mata pelajaran, wali kelas, dan peran masing-masing.'+(adm?'':' Hanya Admin yang bisa mengubah data ini.')+'</p></div>'+(adm?'<div class="tools"><button class="btn ghost" id="gPw" type="button">Kata sandi peran</button><button class="btn" id="gAdd" type="button">'+ic("plus",18)+' Tambah guru</button></div>':'')+'</div>'+
-    backupBox()+
+    jpCard()+backupBox()+
     '<section class="card"><div class="tw"><table><thead><tr><th>Kode</th><th>Nama</th><th>Peran</th><th>Mata pelajaran</th><th>Wali kelas</th><th></th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="6" class="empty">Belum ada data guru.</td></tr>')+'</tbody></table></div></section>'+info;
 }
@@ -1623,6 +1703,7 @@ function bkRestore(file){
 }
 function bindGuru(){
   var g=function(id){return document.getElementById(id);};
+  bindJp();
   if(g("bkDl"))g("bkDl").onclick=doBackup;
   if(g("bkUp"))g("bkUp").onchange=function(){var f=g("bkUp").files[0];if(f)bkRestore(f);g("bkUp").value="";};
   if(g("gAdd"))g("gAdd").onclick=function(){openGuruForm(null);};
@@ -2161,10 +2242,11 @@ function openPresForm(){
   };
 }
 
-function bindBeranda(){var b=document.getElementById("absenBtn");if(b)b.onclick=function(){openSelfie();};}
+function bindBeranda(){var b=document.getElementById("absenBtn");if(b)b.onclick=function(){openSelfie();};bindJp();}
 var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],absen:[vAbsen,bindAbsen],nilai:[vNilai,bindNilai],guru:[vGuru,bindGuru],ujian:[vUjian,bindUjian],jadwal:[vJadwal,bindJadwal],sarpras:[vSarpras,bindSarpras],izin:[vIzin,bindIzin],materi:[vMateri,bindMateri],admin:[vAdmin,bindAdmin],ekstra:[vEkskul,bindEkskul],tugas:[vTugas,bindTugas]};
 function cur(){var h=(location.hash||"").slice(1);return VIEWS[h]?h:"beranda";}
 function render(keepFocus){
+  if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();}
   if(locked)return;
   var r=cur();notifCheck(r);renderMenu(r);formDirty=false;$view.innerHTML=bannerHtml()+VIEWS[r][0]();bindBanner();VIEWS[r][1]();
 }
@@ -2250,7 +2332,7 @@ function openMe(){
 }
 document.getElementById("bellBtn").onclick=openNotif;
 document.getElementById("meBtn").onclick=openMe;
-setInterval(function(){if(!locked&&notifSeen)notifCheck();},20000);
+setInterval(function(){if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();render();}if(!locked&&notifSeen)notifCheck();},20000);
 window.addEventListener("hashchange",function(){closeModal();render();window.scrollTo(0,0);});
 document.getElementById("resetBtn").onclick=function(){S=seed();ensure();save();render();toast("Data contoh dikembalikan");};
 /* ---------- Penyimpanan server (db) ---------- */
@@ -2377,7 +2459,7 @@ function toDocs(){
   });
   d.guru=listDocs(S.guru);
   d.admin=listDocs(S.admin);d.berkas=listDocs(S.berkas);d.ekskul=listDocs(S.ekskul);d.ekskulAbsen=listDocs(S.ekskulAbsen);d.soal=listDocs(S.soal);d.tugas=listDocs(S.tugas);d.absenGuru=listDocs(S.absenGuru);d.absenSiswa=listDocs(S.absenSiswa);
-  d.cfg={main:clone(S.nilaiCfg),piket:{gid:S.piketId||"",ids:clone(S.piketIds||[])},flags:clone(S.flags||{}),auth:clone(S.auth||{})};
+  d.cfg={main:clone(S.nilaiCfg),jp:clone(S.jp||jpDefault()),piket:{gid:S.piketId||"",day:S.piketDay||"",ids:clone(S.piketIds||[])},flags:clone(S.flags||{}),auth:clone(S.auth||{})};
   return d;
 }
 function arrOf(sd,col){
@@ -2393,7 +2475,7 @@ function applyDocs(sd){
   if(sd.cfg&&sd.cfg.main)S.nilaiCfg=clone(sd.cfg.main);else if(!S.nilaiCfg)S.nilaiCfg={kktp:75,bf:1,bs:1,bsas:1};
   S.admin=arrOf(sd,"admin");S.berkas=arrOf(sd,"berkas");S.ekskul=arrOf(sd,"ekskul");S.ekskulAbsen=arrOf(sd,"ekskulAbsen");S.soal=arrOf(sd,"soal");S.tugas=arrOf(sd,"tugas");S.absenGuru=arrOf(sd,"absenGuru");S.absenSiswa=arrOf(sd,"absenSiswa");
   S.flags=clone((sd.cfg&&sd.cfg.flags)||{});S.auth=clone((sd.cfg&&sd.cfg.auth)||{});
-  S.guru=arrOf(sd,"guru");S.piketId=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.gid)||"";S.piketIds=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.ids)||(S.piketId?[S.piketId]:[]);
+  S.jp=(sd.cfg&&sd.cfg.jp)||null;S.piketDay=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.day)||"";S.guru=arrOf(sd,"guru");S.piketId=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.gid)||"";S.piketIds=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.ids)||(S.piketId?[S.piketId]:[]);
 }
 function applyServer(){
   applyDocs(serverDocs);
