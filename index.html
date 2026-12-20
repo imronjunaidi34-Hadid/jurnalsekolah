@@ -266,11 +266,58 @@ input[type=password]{width:100%;background:var(--surface);border:1.5px solid var
 .lg h1{font-size:24px;line-height:1.15}
 .lg p{margin:0}
 body.locked .app{display:none}
+
+/* ---- UI/UX tambahan ---- */
+.topbar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.tb-brand{display:none;align-items:center;gap:8px;font-family:var(--font-head);font-size:14px;white-space:nowrap;min-width:0}
+.tb-right{display:flex;align-items:center;gap:8px;margin-left:auto}
+.bell{position:relative;width:44px;height:44px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.bell:hover{background:var(--surface-2)}
+.bell i{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-style:normal;font-size:11px;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg)}
+.bell.ring svg{animation:ring .9s ease 1}
+@keyframes ring{0%,100%{transform:rotate(0)}15%{transform:rotate(14deg)}30%{transform:rotate(-12deg)}45%{transform:rotate(8deg)}60%{transform:rotate(-5deg)}}
+.mechip{height:44px;max-width:220px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mechip:hover{background:var(--surface-2)}
+nav.menu a{position:relative}
+nav.menu a .nb{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;font-style:normal}
+.nrow{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);background:var(--surface)}
+.nrow.new{border-color:var(--primary);background:var(--primary-soft)}
+.nrow .ni{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);color:var(--primary)}
+.nrow b{display:block;font-size:14px}.nrow span.d{display:block;color:var(--muted);font-size:13px}
+.nlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+main>*{animation:rise .22s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.btn:active{transform:scale(.97)}
+.card{transition:box-shadow .15s}
+.seg3{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:860px){
+  .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:25;background:var(--bg);padding-block:6px}
+  .tb-brand{display:flex}
+  .side .brand{display:none}
+  .side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 58px);z-index:24;background:var(--bg);padding-bottom:4px}
+  .btn{min-height:44px}.btn.sm{min-height:38px}
+  input[type=text],input[type=date],input[type=number],input[type=password],select,textarea{font-size:16px;min-height:44px}
+  nav.menu a{min-height:40px}
+  .mechip{max-width:140px}
+  .overlay{place-items:end center;padding:0}
+  .overlay .card{border-radius:22px 22px 0 0;max-height:92%;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+}
+@media (min-width:861px){.topbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 
 </head><body>
 <div class="app">
+  <header class="topbar">
+    <div class="tb-brand"><img class="logo" id="logoTop" alt="" width="34" height="30"><b>SMP DARUL FIKAR</b></div>
+    <div class="tb-right">
+      <button class="bell" id="bellBtn" type="button" aria-label="Notifikasi">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        <i id="bellN" hidden>0</i>
+      </button>
+      <button class="mechip" id="meBtn" type="button" aria-label="Akun saya"><span id="meTxt">Akun</span></button>
+    </div>
+  </header>
   <aside class="side">
     <div class="brand">
       <img class="logo" id="logoSide" alt="Logo SMP Darul Fikar Al Latifi" width="48" height="43">
@@ -426,6 +473,7 @@ function applyMe(){
   if(g){GURU.id=g.id;GURU.nama=g.nama;GURU.mapel=g.mapel||[];GURU.wa=g.wa||"";}
   var el=document.getElementById("sideUser");
   if(el)el.textContent=GURU.nama+" · "+ROLE_LBL[myRole()]+(isPiket()?" · Piket":"");
+  var mt=document.getElementById("meTxt");if(mt)mt.textContent=(GURU.nama||"Akun").split(",")[0].split(" ").slice(0,2).join(" ");
   if(GURU.mapel.length&&!meMapelSet){meMapelSet=true;nilMapel=GURU.mapel[0];}
 }
 function mapelOpts(extra){
@@ -600,7 +648,9 @@ var ROUTES=[
  {id:"guru",label:"Guru &amp; hak akses",icon:"user"}
 ];
 function renderMenu(cur){
-  $menu.innerHTML=ROUTES.map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span></a>';}).join("");
+  var nc=notifCounts();
+  $menu.innerHTML=ROUTES.map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span>'+(nc[r.id]?'<i class="nb" aria-label="'+nc[r.id]+' baru">'+nc[r.id]+'</i>':'')+'</a>';}).join("");
+  var ac=$menu.querySelector('[aria-current]');if(ac&&ac.scrollIntoView&&window.innerWidth<=860){try{ac.scrollIntoView({inline:"center",block:"nearest"});}catch(e){}}
 }
 document.getElementById("sideUser").textContent=GURU.nama+" · Guru";
 
@@ -2074,8 +2124,91 @@ var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],abse
 function cur(){var h=(location.hash||"").slice(1);return VIEWS[h]?h:"beranda";}
 function render(keepFocus){
   if(locked)return;
-  var r=cur();renderMenu(r);formDirty=false;$view.innerHTML=bannerHtml()+VIEWS[r][0]();bindBanner();VIEWS[r][1]();
+  var r=cur();notifCheck(r);renderMenu(r);formDirty=false;$view.innerHTML=bannerHtml()+VIEWS[r][0]();bindBanner();VIEWS[r][1]();
 }
+
+/* ---------- Notifikasi & akun ---------- */
+var notifSeen=null,notifAnn=null,notifBaseT=0,notifIcons={izin:"mail",presensi:"check",sarpras:"box"};
+function seenKey(){return "esmo-seen-"+(GURU.id||"x");}
+function notifSave(){try{localStorage.setItem(seenKey(),JSON.stringify(notifSeen));}catch(e){}}
+function notifItems(){
+  var out=[],me=GURU.nama,today=iso(new Date());
+  (S.izin||[]).forEach(function(i){
+    if(i.guru&&i.guru!==me&&can("izinLihat")&&i.status==="Menunggu")out.push({k:"izin:"+i.id,r:"izin",t:"Izin baru dari "+i.guru,d:(i.mapel||"")+" · "+(i.kelas||"")+" · "+fmtShort(i.tgl)+" jam "+(i.jam||"-")});
+    if(i.guru===me&&i.status&&i.status!=="Menunggu")out.push({k:"izs:"+i.id+":"+i.status,r:"izin",t:"Izin Anda "+String(i.status).toLowerCase(),d:(i.mapel||"")+" · "+fmtShort(i.tgl)+(i.oleh?" · oleh "+i.oleh:"")});
+  });
+  if(can("izinLihat"))(S.absenGuru||[]).forEach(function(a){
+    if(a.tgl===today&&a.nama!==me)out.push({k:"absen:"+a.id,r:"presensi",t:a.nama+" sudah absen",d:"Hadir pukul "+String(a.jam||"").replace(":",".")});
+  });
+  if(can("sarpras")||can("izinLihat"))((S.sarpras&&S.sarpras.pinjam)||[]).forEach(function(p){
+    if(p.status==="Dipinjam"&&p.guru!==me){var b=((S.sarpras.barang)||[]).find(function(x){return x.id===p.bid;});
+      out.push({k:"pinjam:"+p.id,r:"sarpras",t:p.guru+" meminjam barang",d:(b?b.nama:"Barang")+" × "+p.jml+(p.kep?" · "+p.kep:"")});}
+  });
+  return out;
+}
+function notifCounts(){
+  var c={};if(!notifSeen)return c;
+  notifItems().forEach(function(x){if(!notifSeen[x.k])c[x.r]=(c[x.r]||0)+1;});return c;
+}
+function notifPaint(items){
+  var n=items.filter(function(x){return !notifSeen[x.k];}).length,b=document.getElementById("bellN");
+  if(b){b.textContent=n>99?"99+":n;b.hidden=!n;}
+  var bt=document.getElementById("bellBtn");if(bt)bt.setAttribute("aria-label","Notifikasi"+(n?", "+n+" belum dibaca":""));
+  var t=document.title.replace(/^\(\d+\)\s*/,"");document.title=(n?"("+n+") ":"")+t;
+}
+function notifCheck(route){
+  if(locked||!GURU.id)return;
+  if(dbMode==="loading")return;
+  var items=notifItems();
+  if(!notifSeen){
+    var m={},raw=null;try{raw=localStorage.getItem(seenKey());}catch(e){}
+    if(raw){try{m=JSON.parse(raw)||{};}catch(e){m={};}}
+    else items.forEach(function(x){if(x.r!=="izin")m[x.k]=1;});
+    notifSeen=m;notifAnn={};items.forEach(function(x){notifAnn[x.k]=1;});notifBaseT=Date.now();notifSave();
+  }else{
+    var fresh=items.filter(function(x){return !notifAnn[x.k];});
+    fresh.forEach(function(x){notifAnn[x.k]=1;});
+    if(fresh.length&&Date.now()-notifBaseT>4000){
+      var f=fresh[0];
+      toast("🔔 "+f.t+(fresh.length>1?" (+"+(fresh.length-1)+" lainnya)":""));
+      try{if(navigator.vibrate)navigator.vibrate([120,60,120]);}catch(e){}
+      try{if(window.Notification&&Notification.permission==="granted")new Notification(f.t,{body:f.d,tag:"esmo-"+f.k,icon:LOGO});}catch(e){}
+      var bt=document.getElementById("bellBtn");if(bt){bt.classList.remove("ring");void bt.offsetWidth;bt.classList.add("ring");}
+    }
+  }
+  if(route){var ch=false;items.forEach(function(x){if(x.r===route&&!notifSeen[x.k]){notifSeen[x.k]=1;ch=true;}});if(ch)notifSave();}
+  notifPaint(items);
+}
+function openNotif(){
+  var items=notifItems().sort(function(a,b){return (notifSeen&&notifSeen[a.k]?1:0)-(notifSeen&&notifSeen[b.k]?1:0);});
+  var perm=window.Notification?Notification.permission:"none";
+  var rows=items.length?items.map(function(x){var nw=!(notifSeen&&notifSeen[x.k]);
+    return '<a class="nrow'+(nw?' new':'')+'" href="#'+x.r+'" data-nl="1"><span class="ni">'+ic(notifIcons[x.r]||"mail",18)+'</span><span><b>'+esc(x.t)+(nw?' <span class="pill cls">Baru</span>':'')+'</b><span class="d">'+esc(x.d)+'</span></span></a>';}).join(""):'<p class="sub">Belum ada notifikasi. Izin, absen guru, dan peminjaman barang yang masuk akan muncul di sini.</p>';
+  openModal('<h2>Notifikasi</h2><div class="nlist">'+rows+'</div><div class="tools">'+(items.length?'<button class="btn ghost" id="nRead" type="button">Tandai semua dibaca</button>':'')+
+    (perm==="default"?'<button class="btn ghost" id="nPerm" type="button">Aktifkan notifikasi perangkat</button>':'')+'<button class="btn ghost" id="nTutup" type="button">Tutup</button></div>'+
+    '<p class="sub" style="margin:12px 0 0">Notifikasi perangkat muncul selama aplikasi masih terbuka atau berjalan di latar belakang HP. Untuk laporan yang masuk saat aplikasi tertutup, cek lonceng ini saat membuka aplikasi.'+(perm==="denied"?' Izin notifikasi browser sedang diblokir.':'')+'</p>');
+  document.getElementById("nTutup").onclick=closeModal;
+  var r=document.getElementById("nRead");if(r)r.onclick=function(){items.forEach(function(x){notifSeen[x.k]=1;});notifSave();closeModal();notifPaint(items);renderMenu(cur());};
+  var p=document.getElementById("nPerm");if(p)p.onclick=function(){try{Notification.requestPermission().then(function(){openNotif();});}catch(e){toast("Browser tidak mendukung");}};
+  [].slice.call($modal.querySelectorAll("[data-nl]")).forEach(function(a){a.addEventListener("click",function(){setTimeout(closeModal,0);});});
+}
+function themeSet(v){
+  try{if(v==="auto")localStorage.removeItem("esmo-theme");else localStorage.setItem("esmo-theme",v);}catch(e){}
+  if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",v);
+}
+(function(){try{var t=localStorage.getItem("esmo-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
+function openMe(){
+  var t="auto";try{t=localStorage.getItem("esmo-theme")||"auto";}catch(e){}
+  openModal('<h2>'+esc(GURU.nama)+'</h2><div class="meta"><span class="pill dark">'+esc(ROLE_LBL[myRole()])+'</span>'+(isPiket()?'<span class="pill warn">Piket</span>':'')+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+'</div>'+
+    '<div class="field" style="margin-top:14px"><span class="lbl">Tampilan</span><div class="seg3">'+[["auto","Otomatis"],["light","Terang"],["dark","Gelap"]].map(function(x){return '<button class="btn '+(t===x[0]?'':'ghost')+' sm" data-th="'+x[0]+'" type="button">'+x[1]+'</button>';}).join("")+'</div></div>'+
+    '<div class="tools" style="margin-top:16px"><button class="btn danger" id="meOut" type="button">Keluar</button><button class="btn ghost" id="meTutup" type="button">Tutup</button></div>');
+  document.getElementById("meTutup").onclick=closeModal;
+  document.getElementById("meOut").onclick=function(){closeModal();document.getElementById("logoutBtn").click();};
+  [].slice.call($modal.querySelectorAll("[data-th]")).forEach(function(b){b.onclick=function(){themeSet(b.dataset.th);openMe();};});
+}
+document.getElementById("bellBtn").onclick=openNotif;
+document.getElementById("meBtn").onclick=openMe;
+setInterval(function(){if(!locked&&notifSeen)notifCheck();},20000);
 window.addEventListener("hashchange",function(){closeModal();render();window.scrollTo(0,0);});
 document.getElementById("resetBtn").onclick=function(){S=seed();ensure();save();render();toast("Data contoh dikembalikan");};
 /* ---------- Penyimpanan server (db) ---------- */
@@ -2284,7 +2417,7 @@ function paint(){
   renderStatus();
   if(locked){fillLogin();return;}
   if(paintWait)return;
-  if(editingNow()){paintWait=true;setTimeout(function(){paintWait=false;paint();},1500);return;}
+  if(editingNow()){notifCheck(cur());paintWait=true;setTimeout(function(){paintWait=false;paint();},1500);return;}
   render();
 }
 function bannerHtml(){
@@ -2514,7 +2647,7 @@ document.getElementById("logoutBtn").onclick=function(){
   authMem=false;closeModal();showLogin();
   if(SB_ON)setTimeout(function(){location.reload();},150);
 };
-["logoSide","logoLogin"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=LOGO;});
+["logoSide","logoLogin","logoTop"].forEach(function(id){var e=document.getElementById(id);if(e)e.src=LOGO;});
 rebuildMapel();applyMe();
 renderStatus();
 if(SB_ON){
