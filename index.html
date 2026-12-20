@@ -1266,7 +1266,7 @@ function vEkskul(){
   var e=ekCur();
   var head='<div class="head"><div><h1>Ekstrakurikuler</h1><p>Pilih ekstra, lalu kelola anggota, absensi, dan riwayat pertemuan.</p></div>'+((myRole()==="admin"||myRole()==="kepsek")?'<button class="btn" id="ekNew" type="button">'+ic("plus",18)+' Tambah ekstra</button>':'')+'</div>';
   if(!e)return head+'<section class="card"><div class="empty">Belum ada ekstrakurikuler.</div></section>';
-  var chips='<section class="card"><div class="tabs">'+S.ekskul.map(function(x){return '<button type="button" class="'+(x.id===e.id?'on':'')+'" data-ek="'+x.id+'">'+esc(x.nama)+' <span class="sub">('+(x.anggota||[]).length+')</span></button>';}).join("")+'</div>'+
+  var chips='<section class="card"><div class="field"><label for="ekPick">Pilih ekstrakurikuler</label><select id="ekPick">'+S.ekskul.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===e.id?' selected':'')+'>'+esc(x.nama)+' ('+(x.anggota||[]).length+' anggota)</option>';}).join("")+'</select></div>'+
     '<div class="meta" style="margin-top:10px"><span class="pill cls">'+esc(e.hari||"-")+' · '+esc(e.jam||"-")+'</span><span class="pill">Pembina: '+esc(pembinaNama(e))+'</span>'+((myRole()==="admin"||myRole()==="kepsek")?'<button class="btn ghost sm" id="ekEdit" type="button">Ubah ekstra</button>':'')+'</div></section>';
   var tabs='<div class="tabs" role="tablist">'+[["anggota","Anggota"],["absen","Absensi"],["riwayat","Riwayat"]].map(function(t){return '<button type="button" data-et="'+t[0]+'" class="'+(ekTab===t[0]?'on':'')+'">'+t[1]+'</button>';}).join("")+'</div>';
   var body=ekTab==="anggota"?vEkAnggota(e):ekTab==="absen"?vEkAbsen(e):vEkRiwayat(e);
@@ -1323,7 +1323,7 @@ function openEkForm(e){
 }
 function bindEkskul(){
   var e=ekCur();
-  $view.querySelectorAll("[data-ek]").forEach(function(b){b.onclick=function(){ekSel=b.dataset.ek;render();};});
+  var ekp=document.getElementById("ekPick");if(ekp)ekp.onchange=function(){ekSel=ekp.value;render();};
   $view.querySelectorAll("[data-et]").forEach(function(b){b.onclick=function(){ekTab=b.dataset.et;render();};});
   var n=document.getElementById("ekNew");if(n)n.onclick=function(){openEkForm(null);};
   var ee=document.getElementById("ekEdit");if(ee)ee.onclick=function(){openEkForm(e);};
@@ -1529,6 +1529,7 @@ function vGuru(){
     '<tr><td><b>Guru piket</b></td><td>Tambahan di atas perannya: lihat laporan izin, catat hadir guru, kelola sarpras. Diatur di menu Presensi guru.</td></tr>'+
     '</tbody></table></div></section>';
   return '<div class="head"><div><h1>Guru &amp; hak akses</h1><p>Nama guru, mata pelajaran, wali kelas, dan peran masing-masing.'+(adm?'':' Hanya Admin yang bisa mengubah data ini.')+'</p></div>'+(adm?'<div class="tools"><button class="btn ghost" id="gPw" type="button">Kata sandi peran</button><button class="btn" id="gAdd" type="button">'+ic("plus",18)+' Tambah guru</button></div>':'')+'</div>'+
+    backupBox()+
     '<section class="card"><div class="tw"><table><thead><tr><th>Kode</th><th>Nama</th><th>Peran</th><th>Mata pelajaran</th><th>Wali kelas</th><th></th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="6" class="empty">Belum ada data guru.</td></tr>')+'</tbody></table></div></section>'+info;
 }
@@ -1581,8 +1582,49 @@ function openRolePw(){
     function done(){save();closeModal();render();toast("Kata sandi peran disimpan");}
   };
 }
+function bkLast(){try{return localStorage.getItem("esmo-bk")||"";}catch(e){return "";}}
+function backupBox(){
+  if(!can("sistem"))return "";
+  var last=bkLast(),old=!last||(Date.now()-new Date(last).getTime())>7*864e5;
+  return '<section class="card"><h2>Backup data</h2><p class="sub" style="margin:0 0 12px">Simpan salinan seluruh data (guru, siswa, jurnal, nilai, absen, izin, sarpras, ekstra, berkas) ke file di HP atau laptop. Lakukan rutin, misalnya seminggu sekali, dan simpan file di Google Drive.</p>'+
+    '<div class="meta" style="margin-bottom:12px"><span class="pill '+(old?'warn':'ok')+'">'+(last?'Backup terakhir: '+esc(fmtShort(last.slice(0,10)))+' '+esc(last.slice(11,16)):'Belum pernah backup')+'</span></div>'+
+    '<div class="tools"><button class="btn" id="bkDl" type="button">Unduh backup</button><label class="btn ghost" style="cursor:pointer">Pulihkan dari file<input type="file" id="bkUp" accept=".json,application/json" hidden></label></div></section>';
+}
+function bkNow(){
+  var n=new Date();return n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+pad(n.getDate())+"T"+pad(n.getHours())+":"+pad(n.getMinutes());
+}
+function doBackup(){
+  var pkg={app:"esmo-darul-fikar",ver:1,waktu:bkNow(),oleh:GURU.nama,docs:toDocs()};
+  var str=JSON.stringify(pkg);
+  saveFile("backup-esmo-"+bkNow().slice(0,10)+".json",str);
+  try{localStorage.setItem("esmo-bk",bkNow());}catch(e){}
+  toast("Backup dibuat ("+Math.round(str.length/1024)+" KB)");setTimeout(render,300);
+}
+function bkRestore(file){
+  var rd=new FileReader();
+  rd.onload=function(){
+    var pkg;try{pkg=JSON.parse(String(rd.result));}catch(e){return toast("File bukan backup yang valid");}
+    if(!pkg||pkg.app!=="esmo-darul-fikar"||!pkg.docs)return toast("File ini bukan backup aplikasi sekolah");
+    var d=pkg.docs,c=function(k){return Object.keys(d[k]||{}).length;};
+    openModal('<h2>Pulihkan data?</h2><p class="sub">Backup tanggal <b>'+esc((pkg.waktu||"").replace("T"," "))+'</b>'+(pkg.oleh?' oleh '+esc(pkg.oleh):'')+'.</p>'+
+      '<div class="meta"><span class="pill cls">Guru '+c("guru")+'</span><span class="pill cls">Siswa '+c("siswa")+'</span><span class="pill cls">Jurnal '+c("jurnal")+'</span><span class="pill cls">Absen siswa '+c("absenSiswa")+'</span><span class="pill cls">Izin '+c("izin")+'</span><span class="pill cls">Ekstra '+c("ekskul")+'</span></div>'+
+      '<p class="err" style="margin-top:12px">Semua data sekarang akan diganti dengan isi backup ini. Disarankan unduh backup data sekarang dulu.</p>'+
+      '<div class="tools"><button class="btn danger" id="bkGo" type="button">Pulihkan sekarang</button><button class="btn ghost" id="bkNo" type="button">Batal</button></div>');
+    document.getElementById("bkNo").onclick=closeModal;
+    document.getElementById("bkGo").onclick=function(){
+      var b=document.getElementById("bkGo");
+      if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin? Tap sekali lagi";return;}
+      try{applyDocs(d);migrasiKelas();ensure();if(!S.guru.length)S.guru=seedGuru();rebuildMapel();applyMe();save();closeModal();render();toast("Data dipulihkan dari backup");}
+      catch(e){toast("Gagal memulihkan: "+e.message);}
+    };
+  };
+  rd.onerror=function(){toast("Gagal membaca file");};
+  rd.readAsText(file);
+}
 function bindGuru(){
   var g=function(id){return document.getElementById(id);};
+  if(g("bkDl"))g("bkDl").onclick=doBackup;
+  if(g("bkUp"))g("bkUp").onchange=function(){var f=g("bkUp").files[0];if(f)bkRestore(f);g("bkUp").value="";};
   if(g("gAdd"))g("gAdd").onclick=function(){openGuruForm(null);};
   if(g("gPw"))g("gPw").onclick=openRolePw;
   bindPiket();
