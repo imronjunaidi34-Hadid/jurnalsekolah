@@ -2378,7 +2378,7 @@ document.getElementById("resetBtn").onclick=function(){S=seed();ensure();save();
 var COLS=["ujian","jadwal","booking","izin","materi","presensi","jurnal","barang","pinjam","rusak","siswa","nilai","guru","absenGuru","absenSiswa","admin","tugas","berkas","soal","ekskul","ekskulAbsen","cfg"];
 var DB=null,dbMode="off",dbTimer=null,synced={},serverDocs={},got={},inflight={},wq=Promise.resolve(),warned=false,canWrite=true,isEditor=true,formDirty=false,paintWait=false;
 /* ---------- Absen siswa ---------- */
-var absKelas=null,absTgl=iso(new Date());
+var absKelas=null,absTgl=iso(new Date()),absEdit=false;
 var ABS_LBL={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"};
 function absDoc(k,t){return (S.absenSiswa||[]).find(function(x){return x.kelas===k&&x.tgl===t;});}
 function absCount(list,rec){var c={H:0,S:0,I:0,A:0};list.forEach(function(s){var v=rec[s.id];c[c[v]!==undefined?v:"H"]++;});return c;}
@@ -2396,14 +2396,14 @@ function vAbsen(){
   var tabs=KELAS.map(function(k){return '<button type="button" role="tab" aria-selected="'+(k===absKelas)+'" data-ak="'+k+'">'+esc(k)+'</button>';}).join("");
   var rows=list.map(function(s,i){
     var m=mon[s.id],ms=m&&(m.S+m.I+m.A)?'<br><span class="sub">Bulan ini: S '+m.S+' · I '+m.I+' · A '+m.A+'</span>':'';
-    return '<div class="arow"><span class="no">'+(i+1)+'</span><div class="nm">'+esc(s.nama)+(s.jk&&s.jk!=="-"?' <span class="sub">('+esc(s.jk)+')</span>':'')+ms+'</div>'+
+    return '<div class="arow"><span class="no">'+(i+1)+'</span><div class="nm">'+esc(s.nama)+(s.jk&&s.jk!=="-"?' <span class="sub">('+esc(s.jk)+')</span>':'')+ms+(absEdit?'<div class="acts" style="justify-content:flex-start;margin-top:6px"><button class="btn ghost sm" data-sed="'+esc(s.id)+'" type="button">Ubah</button><button class="btn danger sm" data-sdel="'+esc(s.id)+'" type="button">Hapus</button></div>':'')+'</div>'+
       '<div class="seg" role="group" aria-label="Status '+esc(s.nama)+'">'+["H","S","I","A"].map(function(v){
         return '<button type="button" data-as="'+esc(s.id)+'" data-v="'+v+'" aria-pressed="'+((rec[s.id]||"H")===v)+'" title="'+ABS_LBL[v]+'" aria-label="'+ABS_LBL[v]+' '+esc(s.nama)+'">'+v+'</button>';
       }).join("")+'</div></div>';
   }).join("");
   var status=doc?'<span class="pill ok">Sudah diabsen oleh '+esc(doc.oleh||"guru")+(doc.jam?' pukul '+esc(doc.jam.replace(":","."))+' WIB':'')+'</span>':'<span class="pill warn">Belum diabsen</span>';
   return '<div class="head"><div><h1>Absen siswa</h1><p>Semua siswa dianggap hadir. Tandai yang sakit, izin, atau alpa, perubahan tersimpan otomatis.</p></div>'+
-    (can("siswa")?'<button class="btn" id="absAdd" type="button">'+ic("plus",18)+' Tambah siswa</button>':'')+'</div>'+
+    (can("siswa")?'<div class="tools"><button class="btn ghost" id="absEd" type="button">'+(absEdit?'Selesai mengubah':'Ubah / hapus siswa')+'</button><button class="btn" id="absAdd" type="button">'+ic("plus",18)+' Tambah siswa</button></div>':'')+'</div>'+
     '<section class="card"><div class="tabs" role="tablist" style="margin-bottom:12px">'+tabs+'</div>'+
     '<div class="grid2"><div class="field"><label for="absTgl">Tanggal</label><input type="date" id="absTgl" max="'+iso(new Date())+'" value="'+esc(absTgl)+'"></div>'+
     '<div class="field"><span class="lbl">Status absen</span><div class="meta">'+status+(!doc&&list.length?' <button class="btn sm" id="absAll" type="button">Semua hadir, simpan</button>':'')+'</div></div></div></section>'+
@@ -2469,6 +2469,26 @@ function bindAbsen(){
     S.absenSiswa=S.absenSiswa.filter(function(y){return y.id!==x.id;});save();render();toast("Riwayat absensi dihapus");};});
   g("absTgl").onchange=function(){if(this.value){absTgl=this.value;render();}};
   if(g("absAdd"))g("absAdd").onclick=openAbsSiswa;
+  if(g("absEd"))g("absEd").onclick=function(){absEdit=!absEdit;render();};
+  $view.querySelectorAll("[data-sdel]").forEach(function(b){b.onclick=function(){
+    if(!can("siswa"))return;
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
+    var id=b.dataset.sdel;S.siswa[absKelas]=siswaOf(absKelas).filter(function(x){return x.id!==id;});
+    save();render();toast("Siswa dihapus dari kelas "+absKelas);};});
+  $view.querySelectorAll("[data-sed]").forEach(function(b){b.onclick=function(){
+    if(!can("siswa"))return;
+    var st=siswaOf(absKelas).find(function(x){return x.id===b.dataset.sed;});if(!st)return;
+    openModal('<h2>Ubah data siswa</h2><form class="form" id="fsu" novalidate>'+
+      '<div class="field"><label for="suNama">Nama</label><input type="text" id="suNama" value="'+esc(st.nama)+'"></div>'+
+      '<div class="field"><label for="suJk">Jenis kelamin</label><select id="suJk"><option value="-">-</option><option value="L">L</option><option value="P">P</option></select></div>'+
+      '<p class="err" id="suErr"></p><div class="tools"><button class="btn" type="submit">Simpan</button><button class="btn ghost" type="button" id="suX">Batal</button></div></form>');
+    document.getElementById("suJk").value=st.jk==="L"||st.jk==="P"?st.jk:"-";
+    document.getElementById("suX").onclick=closeModal;
+    document.getElementById("fsu").onsubmit=function(ev){
+      ev.preventDefault();var n=document.getElementById("suNama").value.trim();
+      if(!n)return document.getElementById("suErr").textContent="Nama tidak boleh kosong.";
+      st.nama=n;st.jk=document.getElementById("suJk").value;save();closeModal();render();toast("Data siswa diperbarui");};
+  };});
   if(g("absAll"))g("absAll").onclick=function(){ensureAbsDoc();save();render();toast("Semua siswa tercatat hadir");};
   $view.querySelectorAll("[data-as]").forEach(function(b){b.onclick=function(){
     var isNew=!absDoc(absKelas,absTgl),d=ensureAbsDoc(),sid=b.dataset.as,v=b.dataset.v;
