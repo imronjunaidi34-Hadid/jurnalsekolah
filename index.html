@@ -546,7 +546,7 @@ function saveLocal(){
     localStorage.setItem(KEY,JSON.stringify(c));
   }catch(e){}
 }
-function save(){saveLocal();syncOut();if(typeof trackOffline==="function"&&SB_ON&&dbMode==="offline")trackOffline();}
+function save(){saveLocal();syncOut();authCacheSave();if(typeof trackOffline==="function"&&SB_ON&&dbMode==="offline")trackOffline();}
 load();rebuildMapel();
 
 var $view=document.getElementById("view"),$menu=document.getElementById("menu"),$modal=document.getElementById("modal"),$toast=document.getElementById("toast");
@@ -558,7 +558,7 @@ function copyText(txt){
 }
 
 /* ---------- Hak akses ---------- */
-var ROLE_LBL={admin:"Admin",kepsek:"Kepala sekolah",guru:"Guru"};
+var ROLE_LBL={admin:"Admin",kepsek:"Kepala sekolah",guru:"Guru",piket:"Guru piket"};
 var PERM={
   ujian:["admin","kepsek"],        /* paket ujian, agenda jadwal, KKTP dan bobot nilai */
   izinSetuju:["admin","kepsek"],   /* setujui atau tolak izin guru */
@@ -875,7 +875,7 @@ function vIzin(){
    '<div class="field"><label for="iFile">Lampiran tugas (opsional)</label><input type="file" id="iFile"></div>'+
    '<p class="err" id="iErr"></p><div class="tools"><button class="btn" type="submit">Kirim ke piket</button></div></form></section>'+
    '<section class="card"><h2>Riwayat izin saya</h2><div class="tw"><table><thead><tr><th>Tgl / jam</th><th>Info pelajaran</th><th>Status</th><th>Aksi</th></tr></thead><tbody>'+
-   (hist.length?hist.map(function(i){return '<tr><td>'+esc(fmtShort(i.tgl))+'<br><span class="sub">Jam '+esc(i.jam)+'</span></td><td>'+(i.guru?'<span class="sub">'+esc(i.guru)+'</span><br>':'')+'<b>'+esc(i.mapel)+'</b> · '+esc(i.kelas)+'<br><span class="sub">'+esc(i.alasan)+(i.cat?' — '+esc(i.cat):'')+(i.file?' · '+esc(i.file):'')+'</span>'+(i.tugas?'<br><span class="sub"><b>Tugas:</b> '+esc(i.tugas)+'</span>':'')+'</td><td>'+izinPill(i.status)+'</td><td>'+(i.status==="Menunggu"?'<button class="btn ghost sm" data-ci="'+i.id+'" type="button">Tarik</button>':'')+'</td></tr>';}).join(""):'<tr><td colspan="4" class="empty">Belum ada laporan izin.</td></tr>')+
+   (hist.length?hist.map(function(i){return '<tr><td>'+esc(fmtShort(i.tgl))+'<br><span class="sub">Jam '+esc(i.jam)+'</span></td><td>'+(i.guru?'<span class="sub">'+esc(i.guru)+'</span><br>':'')+'<b>'+esc(i.mapel)+'</b> · '+esc(i.kelas)+'<br><span class="sub">'+esc(i.alasan)+(i.cat?' — '+esc(i.cat):'')+(i.file?' · '+esc(i.file):'')+'</span>'+(i.tugas?'<br><span class="sub"><b>Tugas:</b> '+esc(i.tugas)+'</span>':'')+'</td><td>'+izinPill(i.status)+'</td><td>'+'<div class="acts" style="justify-content:flex-start">'+(i.status==="Menunggu"?'<button class="btn ghost sm" data-ci="'+i.id+'" type="button">Tarik</button>':'')+'<button class="btn danger sm" data-ihd="'+i.id+'" type="button">Hapus</button></div></td></tr>';}).join(""):'<tr><td colspan="4" class="empty">Belum ada laporan izin.</td></tr>')+
    '</tbody></table></div></section>'+izinSemua();
 }
 function izinSemua(){
@@ -884,7 +884,7 @@ function izinSemua(){
   var all=S.izin.slice().sort(function(a,b){return (a.status==="Menunggu"?0:1)-(b.status==="Menunggu"?0:1)||(b.tgl<a.tgl?-1:1);});
   var rows=all.map(function(i){
     return '<tr><td><b>'+esc(i.guru||"-")+'</b></td><td>'+esc(fmtShort(i.tgl))+'<br><span class="sub">Jam '+esc(i.jam)+'</span></td><td><b>'+esc(i.mapel)+'</b> · '+esc(i.kelas)+'<br><span class="sub">'+esc(i.alasan)+(i.cat?' — '+esc(i.cat):'')+(i.file?' · '+esc(i.file):'')+'</span>'+(i.tugas?'<br><span class="sub"><b>Tugas:</b> '+esc(i.tugas)+'</span>':'')+'</td><td>'+izinPill(i.status)+(i.oleh&&i.status!=="Menunggu"?'<br><span class="sub">oleh '+esc(i.oleh)+'</span>':'')+'</td><td>'+
-      (ok&&i.status==="Menunggu"?'<div class="acts"><button class="btn sm" data-iz="'+i.id+'" data-v="Disetujui" type="button">Setujui</button><button class="btn danger sm" data-iz="'+i.id+'" data-v="Ditolak" type="button">Tolak</button></div>':'')+'</td></tr>';
+      '<div class="acts">'+(ok&&i.status==="Menunggu"?'<button class="btn sm" data-iz="'+i.id+'" data-v="Disetujui" type="button">Setujui</button><button class="btn danger sm" data-iz="'+i.id+'" data-v="Ditolak" type="button">Tolak</button>':'')+(ok||myRole()==="admin"?'<button class="btn danger sm" data-ihd="'+i.id+'" type="button">Hapus</button>':'')+'</div></td></tr>';
   }).join("");
   return '<section class="card"><h2>Laporan izin semua guru</h2><div class="tw"><table><thead><tr><th>Guru</th><th>Tgl / jam</th><th>Pelajaran</th><th>Status</th><th></th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="5" class="empty">Belum ada laporan izin.</td></tr>')+'</tbody></table></div></section>';
@@ -904,6 +904,9 @@ function bindIzin(){
     S.izin.push({id:uid(),tgl:g("iTgl"),jam:g("iJam"),mapel:g("iMapel"),kelas:g("iKelas"),alasan:g("iAlasan"),cat:g("iCat"),tugas:g("iTugas"),file:f?f.name:"",guru:GURU.nama,status:"Menunggu"});
     save();render();toast("Laporan dikirim ke piket");
   };
+  $view.querySelectorAll("[data-ihd]").forEach(function(b){b.onclick=function(){
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
+    S.izin=S.izin.filter(function(x){return x.id!==b.dataset.ihd;});save();render();toast("Laporan izin dihapus");};});
   $view.querySelectorAll("[data-ci]").forEach(function(b){b.onclick=function(){
     S.izin=S.izin.filter(function(x){return x.id!==b.dataset.ci;});save();render();toast("Laporan ditarik");};});
 }
@@ -1447,13 +1450,15 @@ function waliOf(kelas){
 function waliHtml(){var l=waliOf(nilKelas);return l.length?'<span class="sub">Wali kelas: '+esc(l.map(function(g){return g.nama;}).join(", "))+'</span><br>':'';}
 function piketName(){return S.guru.filter(function(x){return (S.piketIds||[]).indexOf(x.id)>=0;}).map(function(g){return g.nama;}).join(", ");}
 function rolePill(g){var r=g.role||"guru";return '<span class="pill '+(r==="admin"?'dark':r==="kepsek"?'gold':'')+'">'+esc(ROLE_LBL[r]||"Guru")+'</span>';}
+var pkOpen=false;
 function piketBox(){
   if(!can("piket"))return '<section class="card"><div class="meta"><span class="lbl">Guru piket</span> <b>'+esc(piketName()||"Belum diatur")+'</b></div></section>';
   var ids=S.piketIds||[];
   var chips=S.guru.map(function(g){var on=ids.indexOf(g.id)>=0;return '<label class="pill '+(on?'warn':'')+'" style="cursor:pointer;gap:6px;display:inline-flex;align-items:center"><input type="checkbox" data-pk="'+esc(g.id)+'"'+(on?' checked':'')+'> '+esc(g.nama)+'</label>';}).join(" ");
-  return '<section class="card"><div class="field"><span class="lbl">Guru piket (boleh lebih dari satu, diatur manual kapan saja)</span><div class="meta" id="gPiket" style="flex-wrap:wrap;gap:8px">'+chips+'</div></div></section>';
+  return '<section class="card"><details id="pkDet"'+(pkOpen?' open':'')+'><summary style="cursor:pointer"><span class="lbl">Guru piket</span> <b>'+esc(piketName()||"Belum diatur")+'</b> <span class="sub">(ketuk untuk mengatur)</span></summary><div class="meta" id="gPiket" style="flex-wrap:wrap;gap:8px;margin-top:10px">'+chips+'</div></details></section>';
 }
 function bindPiket(){
+  var dt=document.getElementById("pkDet");if(dt)dt.ontoggle=function(){pkOpen=dt.open;};
   $view.querySelectorAll("[data-pk]").forEach(function(c){c.onchange=function(){
     if(!can("piket")){render();return;}
     var ids=(S.piketIds||[]).filter(function(x){return x!==c.dataset.pk;});
@@ -1471,10 +1476,9 @@ function vGuru(){
     '<tr><td><b>Admin</b></td><td>Semua fitur: data guru dan peran, data siswa, paket ujian, jadwal, sarpras, catat hadir guru, atur kata sandi peran.</td></tr>'+
     '<tr><td><b>Kepala sekolah</b></td><td>Paket ujian dan jadwal, lihat dan setujui izin guru, tentukan guru piket, serta semua fitur guru.</td></tr>'+
     '<tr><td><b>Guru</b></td><td>Presensi dan selfie sendiri, absen siswa, jurnal dan nilai, materi, booking lab, lapor izin.</td></tr>'+
-    '<tr><td><b>Guru piket</b></td><td>Tambahan di atas perannya: lihat laporan izin, catat hadir guru, kelola sarpras.</td></tr>'+
+    '<tr><td><b>Guru piket</b></td><td>Tambahan di atas perannya: lihat laporan izin, catat hadir guru, kelola sarpras. Diatur di menu Presensi guru.</td></tr>'+
     '</tbody></table></div></section>';
   return '<div class="head"><div><h1>Guru &amp; hak akses</h1><p>Nama guru, mata pelajaran, wali kelas, dan peran masing-masing.'+(adm?'':' Hanya Admin yang bisa mengubah data ini.')+'</p></div>'+(adm?'<div class="tools"><button class="btn ghost" id="gPw" type="button">Kata sandi peran</button><button class="btn" id="gAdd" type="button">'+ic("plus",18)+' Tambah guru</button></div>':'')+'</div>'+
-    piketBox()+
     '<section class="card"><div class="tw"><table><thead><tr><th>Kode</th><th>Nama</th><th>Peran</th><th>Mata pelajaran</th><th>Wali kelas</th><th></th></tr></thead><tbody>'+
     (rows||'<tr><td colspan="6" class="empty">Belum ada data guru.</td></tr>')+'</tbody></table></div></section>'+info;
 }
@@ -1510,12 +1514,13 @@ function openRolePw(){
     '<p class="sub">Kosongkan kolom untuk tidak mengubah. Isi dengan tanda minus (-) untuk menghapus dan kembali ke kata sandi guru.</p>'+
     '<div class="field"><label for="pwAdmin">Admin ('+st("admin")+')</label><input type="password" id="pwAdmin" autocomplete="new-password"></div>'+
     '<div class="field"><label for="pwKs">Kepala sekolah ('+st("kepsek")+')</label><input type="password" id="pwKs" autocomplete="new-password"></div>'+
+    '<div class="field"><label for="pwPk">Guru piket ('+st("piket")+')</label><input type="password" id="pwPk" autocomplete="new-password"></div>'+
     '<p class="err" id="pwErr"></p><div class="tools"><button class="btn" type="submit">Simpan</button><button class="btn ghost" type="button" id="pwBatal">Batal</button></div></form>');
   document.getElementById("pwBatal").onclick=closeModal;
   document.getElementById("fpw").onsubmit=function(e){
     e.preventDefault();
-    var pa=document.getElementById("pwAdmin").value,pk=document.getElementById("pwKs").value;
-    var list=[["admin",pa],["kepsek",pk]].filter(function(x){return x[1]!=="";});
+    var pa=document.getElementById("pwAdmin").value,pk=document.getElementById("pwKs").value,pp=document.getElementById("pwPk").value;
+    var list=[["admin",pa],["kepsek",pk],["piket",pp]].filter(function(x){return x[1]!=="";});
     for(var i=0;i<list.length;i++)if(list[i][1]!=="-"&&list[i][1].length<6)return document.getElementById("pwErr").textContent="Kata sandi minimal 6 karakter.";
     if(!list.length){closeModal();return;}
     var left=list.length;
@@ -1923,6 +1928,9 @@ function bindPresensi(){
     if(!g||absenOf(g.nama,td))return;
     S.absenGuru.push({id:td+"~"+slug(g.nama),tgl:td,nama:g.nama,gid:g.id,jam:pad(n.getHours())+":"+pad(n.getMinutes()),foto:"",oleh:GURU.nama});
     save();render();toast(g.nama+" dicatat hadir");};});
+  $view.querySelectorAll("[data-ah]").forEach(function(b){b.onclick=function(){
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
+    hapusAbsen(b.dataset.ah,render);};});
   $view.querySelectorAll("[data-af]").forEach(function(b){b.onclick=function(){
     var a=(S.absenGuru||[]).find(function(x){return x.id===b.dataset.af;});if(a)openFoto(a);};});
   $view.querySelectorAll("[data-pd]").forEach(function(b){b.onclick=function(){
@@ -1962,6 +1970,10 @@ function absenStrip(){
   return '<div class="strip"><p>'+(a?'Kamu sudah absen hari ini pukul '+esc((a.jam||"").replace(":","."))+' WIB. Semua jam mengajarmu hari ini tercatat hadir.':'Kamu belum absen hari ini. Absen cukup sekali saat tiba di sekolah, semua jam mengajarmu hari ini otomatis tercatat hadir.')+'</p>'+
     (a?'<span class="pill ok">Sudah absen</span>':'<button class="btn sm" id="absenBtn" type="button">'+ic("cam",16)+' Absen hadir (selfie)</button>')+'</div>';
 }
+function canDelAbsen(a){return myRole()==="admin"||can("absenManual")||(a.gid&&a.gid===GURU.id)||a.nama===GURU.nama;}
+function hapusAbsen(id,after){
+  S.absenGuru=S.absenGuru.filter(function(x){return x.id!==id;});save();after();toast("Absen dan foto dihapus. Bisa absen ulang.");
+}
 function absenCard(selDay,today){
   var list=S.guru.map(function(g){return {g:g,a:absenOf(g.nama,selDay)};});
   var n=list.filter(function(x){return x.a;}).length;
@@ -1969,8 +1981,9 @@ function absenCard(selDay,today){
     var a=x.a,ini=esc((x.g.nama.replace(/[^A-Za-z]/g,"").charAt(0)||"?").toUpperCase());
     var th=a&&fotoOk(a)?'<button class="sf" data-af="'+esc(a.id)+'" type="button" aria-label="Lihat selfie '+esc(x.g.nama)+'"><img src="'+a.foto+'" alt="Selfie '+esc(x.g.nama)+'"></button>':'<span class="sf ph" aria-hidden="true">'+ini+'</span>';
     var st=a?'<span class="pill ok">Hadir '+esc((a.jam||"").replace(":","."))+'</span>':(selDay<today?'<span class="pill bad">Tidak absen</span>':(selDay===today?'<span class="pill warn">Belum absen</span>':'<span class="pill">Belum ada</span>'));
+    var del=(a&&canDelAbsen(a))?'<br><button class="btn danger sm" style="margin-top:6px" data-ah="'+esc(a.id)+'" type="button">Hapus absen</button>':'';
     var mn=(!a&&selDay===today&&can("absenManual"))?'<br><button class="btn ghost sm" style="margin-top:6px" data-am="'+esc(x.g.id)+'" type="button">Catat hadir</button>':'';
-    return '<div class="who">'+th+'<div><b>'+esc(x.g.nama)+'</b><br>'+st+mn+'</div></div>';
+    return '<div class="who">'+th+'<div><b>'+esc(x.g.nama)+'</b><br>'+st+mn+del+'</div></div>';
   }).join("");
   return '<section class="card"><h2>Absen guru · '+esc(fmtLong(selDay))+'</h2><p class="sub" style="margin:0 0 12px">'+n+' dari '+list.length+' guru sudah absen hadir di sekolah.</p><div class="agrid">'+items+'</div></section>';
 }
@@ -2020,8 +2033,12 @@ function openSelfie(){
 function openFoto(p){
   if(!fotoOk(p))return;
   openModal('<h2>Selfie hadir</h2><p class="sub" style="margin:0">'+esc(p.nama)+' · '+esc(fmtShort(p.tgl))+(p.jam?' pukul '+esc(p.jam.replace(":","."))+' WIB':'')+'</p>'+
-    '<div class="sfprev"><img src="'+p.foto+'" alt="Selfie '+esc(p.nama)+'"></div><div class="tools"><button class="btn ghost" type="button" id="fTutup">Tutup</button></div>');
+    '<div class="sfprev"><img src="'+p.foto+'" alt="Selfie '+esc(p.nama)+'"></div><div class="tools"><button class="btn ghost" type="button" id="fTutup">Tutup</button>'+(canDelAbsen(p)?'<button class="btn danger" type="button" id="fHapus">Hapus foto &amp; absen</button>':'')+'</div>');
   document.getElementById("fTutup").onclick=closeModal;
+  var fh=document.getElementById("fHapus");
+  if(fh)fh.onclick=function(){
+    if(fh.dataset.sure!=="1"){fh.dataset.sure="1";fh.textContent="Yakin hapus?";return;}
+    closeModal();hapusAbsen(p.id,render);};
 }
 function openPresForm(){
   openModal('<h2>Tambah presensi</h2><form class="form" id="fp" novalidate>'+
@@ -2257,7 +2274,7 @@ function editingNow(){
   var a=document.activeElement;
   return !$modal.hidden||formDirty||(a&&$view.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
-function renderStatus(){
+function renderStatus(){authCacheSave();
   var m={ready:canWrite?"Tersimpan di server":"Server: hanya bisa melihat",loading:"Menghubungkan ke server…",offline:(SB_ON?"Mode offline: perubahan disimpan di HP, dikirim otomatis saat ada sinyal.":"Server belum terjangkau. Data hanya di browser ini."),choose:"Menunggu pilihan data awal",off:"Data hanya di browser ini"};
   var nd=Object.keys(dirty).length;if(SB_ON&&dbMode==="ready"&&(nd||navigator.onLine===false))m.ready="Offline: "+(nd||"")+" perubahan menunggu sinyal";
   document.getElementById("sideDb").textContent=(m[dbMode]||"")+(dbMode==="offline"&&SB_ERR?" ("+SB_ERR+")":"");
@@ -2407,6 +2424,12 @@ function makeSbDb(){
 /* ---------- Login ---------- */
 var PW_HASH="c820c0906a1d840604a1f2ce7196bda86446e826b3bb5237862543abce48f284";
 var locked=false,lgTry=0,lgBlock=0,authMem=false,meMem="";
+function authCacheGet(){try{return JSON.parse(localStorage.getItem("esmo-rc")||"{}")||{};}catch(e){return {};}}
+function authCacheSave(){
+  if(dbMode!=="ready"||!S.guru||!S.guru.length)return;
+  try{var r={};S.guru.forEach(function(g){if(g.role&&g.role!=="guru")r[g.id]=g.role;});
+    localStorage.setItem("esmo-rc",JSON.stringify({auth:S.auth||{},roles:r,piket:(S.piketIds||[]).slice(),all:1}));}catch(e){}
+}
 function isAuthed(){try{return localStorage.getItem("esmo-auth")==="1";}catch(e){return authMem;}}
 function sha256hex(s,cb){
   try{
@@ -2430,13 +2453,24 @@ document.getElementById("lgForm").onsubmit=function(e){
   var err=document.getElementById("lgErr"),sel=document.getElementById("lgGuru"),now=Date.now();
   if(now<lgBlock)return err.textContent="Terlalu banyak percobaan. Tunggu "+Math.ceil((lgBlock-now)/1000)+" detik.";
   if(!sel.value)return err.textContent="Pilih nama guru.";
-  var gs=S.guru.find(function(x){return x.id===sel.value;}),role=(gs&&gs.role)||"guru";
-  var want=(role!=="guru"&&S.auth&&S.auth[role])?S.auth[role]:PW_HASH,own=want!==PW_HASH;
-  if(role!=="guru"&&dbMode==="loading")return err.textContent="Menghubungkan ke server, coba lagi sebentar.";
-  sha256hex((own?role+":":"")+document.getElementById("lgPw").value,function(h){
+  var C=authCacheGet(),ready=dbMode==="ready";
+  function roleOf(){
+    var g=S.guru.find(function(x){return x.id===sel.value;});
+    var base=(!ready&&C.all)?((C.roles&&C.roles[sel.value])||"guru"):((g&&g.role)||"guru");
+    if(base==="guru"){
+      var pk=(!ready&&C.all)?(C.piket||[]):(S.piketIds||[]),AA=ready?(S.auth||{}):(C.auth||S.auth||{});
+      if(pk.indexOf(sel.value)>=0&&AA.piket)return "piket";
+    }
+    return base;
+  }
+  var role=roleOf(),A=ready?(S.auth||{}):(C.auth||S.auth||{});
+  var want=(role!=="guru"&&A[role])?A[role]:PW_HASH,own=want!==PW_HASH;
+  if(!SB_ON&&role!=="guru"&&dbMode==="loading")return err.textContent="Menghubungkan ke server, coba lagi sebentar.";
+  var pwTyped=document.getElementById("lgPw").value;
+  sha256hex((own?role+":":"")+pwTyped,function(h){
     if(h===null)return err.textContent="Browser ini tidak mendukung login. Buka dengan Chrome atau Safari terbaru.";
-    if(h!==want){lgTry++;if(lgTry>=5){lgBlock=Date.now()+30000;lgTry=0;}return err.textContent="Kata sandi salah.";}
-    var pwTyped=document.getElementById("lgPw").value;
+    var hShared=null;
+    function fail(){lgTry++;if(lgTry>=5){lgBlock=Date.now()+30000;lgTry=0;}err.textContent="Kata sandi salah.";}
     function finish(){
       lgTry=0;err.textContent="";meMem=sel.value;
       try{localStorage.setItem("esmo-auth","1");localStorage.setItem("esmo-me",sel.value);}catch(x){authMem=true;}
@@ -2445,19 +2479,33 @@ document.getElementById("lgForm").onsubmit=function(e){
       if(SB_ON&&!DB)startDb(makeSbDb());
       applyMe();render();window.scrollTo(0,0);
     }
-    if(!SB_ON)return finish();
-    if(own){
-      SB.auth.getSession().then(function(r){
+    if(!SB_ON){if(h!==want)return fail();return finish();}
+    if(own&&h===want){
+      return SB.auth.getSession().then(function(r){
         if(r.data&&r.data.session)finish();
-        else err.textContent="Masuk sekali dulu memakai kata sandi guru bersama, lalu pilih nama ini lagi.";
+        else err.textContent="Perangkat ini belum tersambung. Masukkan kata sandi guru bersama sekali, lalu masuk lagi dengan kata sandi peran.";
       });
-      return;
     }
-    err.textContent="Menghubungkan ke server…";
-    SB.auth.signInWithPassword({email:SB_EMAIL,password:pwTyped}).then(function(r){
-      if(r.error){err.textContent="Gagal terhubung ke server: "+r.error.message;return;}
-      finish();
-    },function(){err.textContent="Server tidak terjangkau. Periksa internet.";});
+    // bukan sandi peran: harus sandi guru bersama, lalu dicek ulang setelah data peran termuat
+    sha256hex(pwTyped,function(h0){
+      if(h0!==PW_HASH){if(!C.all&&!(S.auth&&S.auth[role])){err.textContent="Kata sandi salah. Jika ini perangkat baru, masukkan kata sandi guru bersama sekali dulu, lalu kata sandi peran Anda.";return;}return fail();}
+      err.textContent="Menghubungkan ke server…";
+      SB.auth.signInWithPassword({email:SB_EMAIL,password:pwTyped}).then(function(r){
+        if(r.error){err.textContent="Gagal terhubung ke server: "+r.error.message;return;}
+        if(!DB)startDb(makeSbDb());
+        var tries=0;
+        (function wait(){
+          if(dbMode==="ready"||dbMode==="offline"||tries++>60){
+            if(dbMode!=="ready")return role==="guru"&&C.all?finish():(err.textContent="Data peran belum termuat. Coba lagi sebentar.");
+            var g=S.guru.find(function(x){return x.id===sel.value;}),r2=(g&&g.role)||"guru";
+            if(r2==="guru"&&(S.piketIds||[]).indexOf(sel.value)>=0&&S.auth&&S.auth.piket)r2="piket";
+            if(r2!=="guru"&&S.auth&&S.auth[r2]){err.textContent="Perangkat tersambung. "+(ROLE_LBL[r2]||r2)+" memakai kata sandi sendiri, masukkan sekarang.";document.getElementById("lgPw").value="";return;}
+            return finish();
+          }
+          setTimeout(wait,150);
+        })();
+      },function(){err.textContent="Server tidak terjangkau. Periksa internet.";});
+    });
   });
 };
 document.getElementById("logoutBtn").onclick=function(){
