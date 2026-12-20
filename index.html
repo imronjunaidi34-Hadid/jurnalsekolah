@@ -304,6 +304,22 @@ main>*{animation:rise .22s ease both}
   .overlay{place-items:end center;padding:0}
   .overlay .card{border-radius:22px 22px 0 0;max-height:92%;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 }
+
+.mechip .mi{display:none}
+@media (max-width:860px){
+  .topbar{border-bottom:1px solid var(--line);padding-inline:2px;backdrop-filter:saturate(1.2) blur(8px)}
+  .tb-brand{flex:1;min-width:0}
+  .tb-brand b{overflow:hidden;text-overflow:ellipsis;font-size:13.5px;letter-spacing:.2px}
+  .tb-right{flex:none;gap:6px}
+  .mechip{width:44px;padding:0;max-width:44px;display:grid;place-items:center;background:var(--primary);color:#fff;border-color:transparent;font-size:14px;letter-spacing:.5px}
+  .mechip:hover{background:var(--primary)}
+  .mechip .mn{display:none}.mechip .mi{display:block;text-transform:uppercase}
+  nav.menu{gap:6px;padding:8px 2px}
+  nav.menu a{border-radius:999px;padding:8px 14px;font-size:13.5px;box-shadow:none}
+  .card{border-radius:18px}
+  .meta .pill{white-space:normal;max-width:100%}
+  .head h1{font-size:24px}
+}
 @media (min-width:861px){.topbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -475,7 +491,7 @@ function applyMe(){
   if(g){GURU.id=g.id;GURU.nama=g.nama;GURU.mapel=g.mapel||[];GURU.wa=g.wa||"";}
   var el=document.getElementById("sideUser");
   if(el)el.textContent=GURU.nama+" · "+ROLE_LBL[myRole()]+(isPiket()?" · Piket":"");
-  var mt=document.getElementById("meTxt");if(mt)mt.textContent=(GURU.nama||"Akun").split(",")[0].split(" ").slice(0,2).join(" ");
+  var mt=document.getElementById("meTxt");if(mt){var nm=(GURU.nama||"Akun").split(",")[0].replace(/^(M\.|Hj\.|H\.)\s*/,""),pt=nm.split(" ");mt.innerHTML='<span class="mn">'+esc(pt.slice(0,2).join(" "))+'</span><span class="mi">'+esc((pt[0][0]||"")+(pt[1]?pt[1][0]:""))+'</span>';}
   if(GURU.mapel.length&&!meMapelSet){meMapelSet=true;nilMapel=GURU.mapel[0];}
 }
 function mapelOpts(extra){
@@ -2093,7 +2109,7 @@ function bindPresensi(){
   $view.querySelectorAll("[data-pa]").forEach(function(b){b.onclick=function(){presAll=b.dataset.pa==="all";render();};});
   $view.querySelectorAll("[data-pj]").forEach(function(b){b.onclick=function(){
     var p=S.presensi.find(function(x){return x.id===b.dataset.pj;});
-    if(p){jurDraft={tgl:p.tgl,kelas:p.kelas,mapel:p.mapel};nilTab="jurnal";location.hash="nilai";}};});
+    if(p){jurDraft={tgl:p.tgl,kelas:p.kelas,mapel:p.mapel};nilTab="jurnal";location.replace("#nilai");}};});
   var ab=document.getElementById("absenBtn");if(ab)ab.onclick=function(){openSelfie();};
   $view.querySelectorAll("[data-am]").forEach(function(b){b.onclick=function(){
     if(!can("absenManual"))return;
@@ -2333,6 +2349,14 @@ function openMe(){
 document.getElementById("bellBtn").onclick=openNotif;
 document.getElementById("meBtn").onclick=openMe;
 setInterval(function(){if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();render();}if(!locked&&notifSeen)notifCheck();},20000);
+document.addEventListener("click",function(ev){
+  var a=ev.target.closest&&ev.target.closest('a[href^="#"]');
+  if(!a||ev.defaultPrevented||ev.button||ev.metaKey||ev.ctrlKey)return;
+  var h=a.getAttribute("href");if(!h||h.length<2)return;
+  ev.preventDefault();
+  if(location.hash===h){render();window.scrollTo(0,0);return;}
+  location.replace(h);
+},true);
 window.addEventListener("hashchange",function(){closeModal();render();window.scrollTo(0,0);});
 document.getElementById("resetBtn").onclick=function(){S=seed();ensure();save();render();toast("Data contoh dikembalikan");};
 /* ---------- Penyimpanan server (db) ---------- */
