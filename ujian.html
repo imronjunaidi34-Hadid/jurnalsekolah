@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b55">
+<title>Ujian Siswa · SMP Darul Fikar Al Latifi</title>
+<script src="config.js"></script>
+<style>
+:root{--bg:#eaf2ef;--card:#fff;--ink:#12302b;--mut:#587069;--line:#d5e3de;--pri:#0e6b58;--priInk:#fff;--soft:#d6efe7;--bad:#c0362c;--ok:#17794a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1a17;--card:#12261f;--ink:#e4f1ed;--mut:#93b0a7;--line:#25423a;--pri:#3cc2a1;--priInk:#06231c;--soft:#1b4a3e;--bad:#ff8a7e;--ok:#5fd596}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:720px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:0 0 6px}
+.sub{color:var(--mut);font-size:14px;margin:0}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+input[type=text],select,textarea{width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+textarea{min-height:90px;resize:vertical}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 18px;background:var(--pri);color:var(--priInk);cursor:pointer;width:100%;margin-top:14px}
+button.ghost{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+button:disabled{opacity:.55}
+.err{color:var(--bad);font-size:14px;min-height:18px;margin:8px 0 0}
+.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top,0)) 14px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.timer{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}.timer.low{color:var(--bad)}
+.q{padding:14px}.q p{margin:0 0 10px;white-space:pre-wrap}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-weight:400;font-size:16px;cursor:pointer}
+.opt input{margin-top:5px;accent-color:var(--pri)}.opt.on{border-color:var(--pri);background:var(--soft)}
+.big{font-size:44px;font-weight:800;color:var(--pri);margin:6px 0}
+.pill{display:inline-block;background:var(--soft);color:var(--pri);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;margin:0 4px 4px 0}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="app"></div>
+<script>
+(function(){
+var app=document.getElementById("app"),P=new URLSearchParams(location.search),U=null,ST=null,tick=null,busy=false;
+var $=function(t,a,c){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e[k]=a[k];else e.setAttribute(k,a[k]);}(c||[]).forEach(function(x){if(x!=null)e.appendChild(typeof x==="string"?document.createTextNode(x):x);});return e;};
+function clear(){clearInterval(tick);app.innerHTML="";}
+function key(t){return "uj_"+String(t).toUpperCase();}
+function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function rpc(fn,body){
+  if(typeof SB_URL==="undefined"||!SB_URL)return Promise.reject(new Error("config"));
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort();},15000);
+  return fetch(String(SB_URL).replace(/\/+$/,"")+"/rest/v1/rpc/"+fn,{method:"POST",signal:ctl?ctl.signal:undefined,headers:{"Content-Type":"application/json",apikey:SB_KEY,Authorization:"Bearer "+SB_KEY},body:JSON.stringify(body)})
+   .then(function(r){clearTimeout(tm);if(!r.ok)throw new Error("http"+r.status);return r.json();},function(e){clearTimeout(tm);throw new Error("net");});
+}
+function netMsg(e){var m=String(e&&e.message||"");
+  if(m==="net")return "Tidak bisa menghubungi server. Periksa internet atau coba ganti jaringan (Wi-Fi/data seluler).";
+  if(m==="config")return "Aplikasi belum dikonfigurasi (config.js tidak ditemukan).";
+  if(/http404/.test(m))return "Fitur ujian belum dipasang di server. Beritahu guru.";
+  return "Terjadi kesalahan ("+m+"). Coba lagi.";}
+function shuffle(n){var a=[],i,j,t;for(i=0;i<n;i++)a.push(i);for(i=n-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function fmt(s){s=Math.max(0,s);var m=Math.floor(s/60),x=s%60;return (m<10?"0":"")+m+":"+(x<10?"0":"")+x;}
+
+function viewToken(msg){
+  clear();
+  var t=$("input",{type:"text",id:"tk",placeholder:"Contoh: A1B2C3",autocomplete:"off",autocapitalize:"characters",value:(P.get("t")||"").toUpperCase()}),er=$("p",{class:"err",text:msg||""});
+  var go=$("button",{text:"Lanjut",onclick:function(){
+    var v=t.value.trim();if(!v){er.textContent="Isi token ujian.";return;}
+    go.disabled=true;er.textContent="Memeriksa…";
+    rpc("ujian_ambil",{p_token:v}).then(function(d){go.disabled=false;if(!d){er.textContent="Token tidak ditemukan atau ujian belum dibuka.";return;}U=d;U.token=v.toUpperCase();viewJoin();},function(e){go.disabled=false;er.textContent=netMsg(e);});
+  }});
+  app.appendChild($("div",{class:"wrap"},[$("div",{class:"card"},[$("h1",{text:"Ujian Siswa"}),$("p",{class:"sub",text:"SMP Darul Fikar Al Latifi"}),$("label",{text:"Token ujian",for:"tk"}),t,er,go])]));
+  if(t.value)setTimeout(function(){go.click();},50);
+}
+function viewJoin(){
+  var old=lsGet(key(U.token));
+  if(old&&old.done)return viewDone(old.res);
+  if(old&&old.mulai&&old.order&&old.order.length===U.butir.length){ST=old;return viewExam();}
+  clear();
+  var nm=$("input",{type:"text",id:"nm",placeholder:"Nama lengkap",autocomplete:"name"}),kl=$("select",{id:"kl"},(U.kelas&&U.kelas.length?U.kelas:["-"]).map(function(k){return $("option",{text:k,value:k});})),er=$("p",{class:"err"});
+  var go=$("button",{text:"Mulai mengerjakan",onclick:function(){
+    var n=nm.value.trim().replace(/\s+/g," ");if(n.length<3){er.textContent="Isi nama lengkap (minimal 3 huruf).";return;}
+    if(!confirm("Waktu "+U.menit+" menit akan mulai berjalan. Mulai sekarang?"))return;
+    ST={nama:n,kelas:kl.value,mulai:Date.now(),order:U.acak?shuffle(U.butir.length):U.butir.map(function(_,i){return i;}),jawab:{}};
+    lsSet(key(U.token),ST);viewExam();
+  }});
+  app.appendChild($("div",{class:"wrap"},[$("div",{class:"card"},[$("span",{class:"pill",text:U.jenis}),$("span",{class:"pill",text:U.mapel}),$("h1",{text:U.nama.replace(/_/g," ")}),
+    $("p",{class:"sub",text:U.butir.length+" soal · "+U.menit+" menit"}),$("label",{text:"Nama lengkap",for:"nm"}),nm,$("label",{text:"Kelas",for:"kl"}),kl,
+    $("p",{class:"sub",style:"margin-top:12px",text:"Kerjakan sendiri dan jangan tutup halaman ini. Jawaban tersimpan otomatis; bila HP mati, buka lagi tautan yang sama."}),er,go])]));
+}
+function viewExam(){
+  clear();
+  var total=U.butir.length,end=ST.mulai+U.menit*60000,tm=$("span",{class:"timer"}),pr=$("span",{class:"sub"});
+  var top=$("div",{class:"top"},[$("div",{},[$("b",{text:ST.nama}),$("br"),pr]),tm]);
+  var wrap=$("div",{class:"wrap"});
+  function count(){var n=0;for(var k in ST.jawab)if(String(ST.jawab[k]).trim())n++;pr.textContent="Terjawab "+n+" dari "+total;return n;}
+  ST.order.forEach(function(oi,pos){
+    var b=U.butir[oi],c=$("div",{class:"card q"},[$("p",{},[$("b",{text:(pos+1)+". "}),b.q])]);
+    if(b.tipe==="PG"){
+      (b.opts||[]).forEach(function(o,j){var L=String.fromCharCode(65+j),r=$("input",{type:"radio",name:"q"+oi,value:L}),lb=$("label",{class:"opt"+(ST.jawab[oi]===L?" on":"")},[r,$("span",{text:L+". "+o})]);
+        if(ST.jawab[oi]===L)r.checked=true;
+        r.onchange=function(){ST.jawab[oi]=L;lsSet(key(U.token),ST);[].forEach.call(c.querySelectorAll(".opt"),function(x){x.classList.remove("on");});lb.classList.add("on");count();};c.appendChild(lb);});
+    }else{
+      var ta=$("textarea",{placeholder:"Tulis jawaban di sini"});ta.value=ST.jawab[oi]||"";
+      ta.oninput=function(){ST.jawab[oi]=ta.value;lsSet(key(U.token),ST);count();};c.appendChild(ta);
+    }
+    wrap.appendChild(c);
+  });
+  var er=$("p",{class:"err"}),sb=$("button",{text:"Selesai & kirim jawaban",onclick:function(){var n=count();if(n<total&&!confirm((total-n)+" soal belum dijawab. Tetap kirim?"))return;send();}});
+  wrap.appendChild(er);wrap.appendChild(sb);app.appendChild(top);app.appendChild(wrap);count();
+  function send(auto){
+    if(busy)return;busy=true;sb.disabled=true;er.textContent=auto?"Waktu habis. Mengirim jawaban…":"Mengirim…";
+    rpc("ujian_kirim",{p_token:U.token,p_nama:ST.nama,p_kelas:ST.kelas,p_jawab:ST.jawab}).then(function(r){
+      busy=false;
+      if(r&&r.error){sb.disabled=false;er.textContent=r.error;return;}
+      var res={skor:r.skor,benar:r.benar,totalPG:r.totalPG,essay:r.essay,tampil:U.tampil,nama:ST.nama};
+      lsSet(key(U.token),{done:true,res:res});viewDone(res);
+    },function(e){busy=false;sb.disabled=false;er.textContent=netMsg(e)+" Jawaban Anda aman di HP, tekan kirim lagi saat sinyal ada.";});
+  }
+  function loop(){var left=Math.round((end-Date.now())/1000);tm.textContent=fmt(left);tm.className="timer"+(left<=60?" low":"");if(left<=0){clearInterval(tick);send(true);}}
+  loop();tick=setInterval(loop,1000);
+}
+function viewDone(r){
+  clear();var kids=[$("h1",{text:"Jawaban terkirim"}),$("p",{class:"sub",text:"Terima kasih, "+(r.nama||"")+"."})];
+  if(r.tampil!==false&&r.totalPG>0){kids.push($("div",{class:"big",text:String(r.skor)}),$("p",{class:"sub",text:"Benar "+r.benar+" dari "+r.totalPG+" soal pilihan ganda."}));}
+  else kids.push($("p",{class:"sub",style:"margin-top:10px",text:"Nilai akan disampaikan oleh guru."}));
+  if(r.essay>0)kids.push($("p",{class:"sub",style:"margin-top:8px",text:"Soal uraian dinilai langsung oleh guru."}));
+  app.appendChild($("div",{class:"wrap"},[$("div",{class:"card"},kids)]));
+}
+viewToken();
+})();
+</script></body></html>
