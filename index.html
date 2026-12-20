@@ -463,7 +463,18 @@ function seedGuru(){
   return L.map(function(r,i){return {id:"g"+(i+1),kode:r[0],nama:r[1],mapel:r[2],wali:r[3],wa:""};});
 }
 var profName="",meMapelSet=false;
+function sortSiswa(){
+  Object.keys(S.siswa||{}).forEach(function(k){
+    var a=S.siswa[k];if(!a||a.length<2)return;
+    a.sort(function(x,y){return String(x.nama||"").localeCompare(String(y.nama||""),"id",{sensitivity:"base"});});
+  });
+}
 function bersihMapel(){
+  if(!S.flags)S.flags={};
+  if(!S.flags.dewiPai&&S.guru&&S.guru.length){
+    S.guru.forEach(function(g){if(/dewi\s+masyithoh/i.test(g.nama))g.mapel=["PAI"];});
+    S.flags.dewiPai=1;
+  }
   (S.guru||[]).forEach(function(g){g.mapel=(g.mapel||[]).filter(function(m){return MAPEL_BUANG.indexOf(String(m).trim().toLowerCase())<0;});});
 }
 function rebuildMapel(){
@@ -488,7 +499,7 @@ function findMe(){
 }
 function applyMe(){
   var id=findMe(),g=S.guru.find(function(x){return x.id===id;});
-  if(g){GURU.id=g.id;GURU.nama=g.nama;GURU.mapel=g.mapel||[];GURU.wa=g.wa||"";}
+  if(g){GURU.id=g.id;GURU.nama=g.nama;GURU.mapel=g.mapel||[];GURU.wa=g.wa||"";if(g.role!=="admin"&&GURU.mapel.length&&GURU.mapel.indexOf(nilMapel)<0)nilMapel=GURU.mapel[0];}
   var el=document.getElementById("sideUser");
   if(el)el.textContent=GURU.nama+" · "+ROLE_LBL[myRole()]+(isPiket()?" · Piket":"");
   var mt=document.getElementById("meTxt");if(mt){var nm=(GURU.nama||"Akun").split(",")[0].replace(/^(M\.|Hj\.|H\.)\s*/,""),pt=nm.split(" ");mt.innerHTML='<span class="mn">'+esc(pt.slice(0,2).join(" "))+'</span><span class="mi">'+esc((pt[0][0]||"")+(pt[1]?pt[1][0]:""))+'</span>';}
@@ -496,7 +507,7 @@ function applyMe(){
 }
 function mapelOpts(extra){
   var a=GURU.mapel&&GURU.mapel.length&&myRole()!=="admin"?GURU.mapel.slice():MAPEL.slice();
-  if(extra&&a.indexOf(extra)<0)a.push(extra);
+  if(extra&&a.indexOf(extra)<0&&(myRole()==='admin'||!(GURU.mapel&&GURU.mapel.length)))a.push(extra);
   return a;
 }
 function seedPres(){
@@ -614,7 +625,7 @@ function saveLocal(){
     localStorage.setItem(KEY,JSON.stringify(c));
   }catch(e){}
 }
-function save(){saveLocal();syncOut();authCacheSave();if(typeof trackOffline==="function"&&SB_ON&&dbMode==="offline")trackOffline();}
+function save(){sortSiswa();saveLocal();syncOut();authCacheSave();if(typeof trackOffline==="function"&&SB_ON&&dbMode==="offline")trackOffline();}
 load();rebuildMapel();
 
 var $view=document.getElementById("view"),$menu=document.getElementById("menu"),$modal=document.getElementById("modal"),$toast=document.getElementById("toast");
@@ -2264,6 +2275,8 @@ var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],abse
 function cur(){var h=(location.hash||"").slice(1);return VIEWS[h]?h:"beranda";}
 var lastRoute="";
 function render(keepFocus){
+  sortSiswa();
+  if(GURU.id&&myRole()!=="admin"&&GURU.mapel&&GURU.mapel.length&&GURU.mapel.indexOf(nilMapel)<0)nilMapel=GURU.mapel[0];
   if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();}
   if(locked)return;
   var r=cur();if(r!==lastRoute){lastRoute=r;$view.classList.remove("route-in");void $view.offsetWidth;$view.classList.add("route-in");}notifCheck(r);renderMenu(r);formDirty=false;$view.innerHTML=bannerHtml()+VIEWS[r][0]();bindBanner();VIEWS[r][1]();
