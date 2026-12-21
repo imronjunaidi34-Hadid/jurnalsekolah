@@ -1471,7 +1471,9 @@ function bindSoal(){
       }).catch(function(e){
         var b2=g("aiGo");if(b2){b2.disabled=false;b2.textContent="Buat soal dengan AI";}
         var m=String(e&&e.message||e);
-        if(/not found|404|Failed to send|FunctionsFetchError/i.test(m))m="fungsi ai-soal belum dipasang di Supabase";
+        if((e&&e.name==="FunctionsFetchError")||/Failed to send|FunctionsFetchError/i.test(m))m="HP atau jaringan ini tidak bisa menghubungi fungsi ai-soal (periksa internet, atau fungsi belum di-deploy di proyek Supabase yang sama dengan aplikasi)";
+        else if(/not found|404/i.test(m)||(e&&e.context&&e.context.status===404))m="fungsi ai-soal belum dipasang di Supabase";
+        else if(/non-2xx/i.test(m))m="fungsi ai-soal error di server (lihat tab Logs fungsi di Supabase)";
         if(g("aiErr"))g("aiErr").textContent="AI belum berhasil: "+m+". Pakai Salin perintah AI sebagai gantinya.";
       });
     };
