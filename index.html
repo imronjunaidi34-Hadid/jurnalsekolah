@@ -1369,9 +1369,9 @@ function vAi(){
    '<div class="field"><label for="aiL">Tingkat</label><select id="aiL">'+optList(TINGKAT,aiForm.tingkat)+'</select></div>'+
    '<div class="field"><label for="aiN">Jumlah soal</label><input type="number" id="aiN" min="1" max="20" value="'+aiForm.n+'"></div></div>'+
    '<div class="field"><label for="aiTopik">Topik atau materi</label><input type="text" id="aiTopik" value="'+esc(aiForm.topik)+'" placeholder="Contoh: Pecahan dan operasinya"></div>'+
-   '<p class="err" id="aiErr"></p><div class="tools"><button class="btn" id="aiGo" type="button" hidden>Buat soal dengan AI</button><button class="btn ghost" id="aiCopy" type="button">Salin perintah AI</button></div></section>'+
-   '<section class="card"><h2>Tempel hasil dari AI lain</h2><p class="sub" style="margin:0 0 10px">Tidak ada tombol "Buat soal dengan AI"? Salin perintah di atas, tempel ke ChatGPT, Gemini, atau Claude, lalu tempel jawabannya di sini.</p>'+
-   '<div class="field"><label for="aiPaste">Hasil AI (JSON)</label><textarea id="aiPaste" rows="6"></textarea></div><p class="err" id="aiErr2"></p><button class="btn" id="aiImp" type="button">Impor ke bank soal</button></section>';
+   '<p class="err" id="aiErr"></p><div class="tools"><button class="btn" id="aiGem" type="button">Buat soal di Gemini</button><button class="btn" id="aiGo" type="button" hidden>Buat soal dengan AI</button><button class="btn ghost" id="aiCopy" type="button">Salin perintah AI</button></div></section>'+
+   '<section class="card"><h2>Tempel hasil dari AI lain</h2><p class="sub" style="margin:0 0 10px">Setelah Gemini selesai menulis soal, salin jawabannya (tombol Salin di Gemini), lalu tempel di sini. Bisa juga dipakai untuk ChatGPT atau Claude.</p>'+
+   '<div class="field"><label for="aiPaste">Hasil AI (JSON)</label><textarea id="aiPaste" rows="6"></textarea></div><p class="err" id="aiErr2"></p><div class="tools"><button class="btn" id="aiClip" type="button">Tempel dari clipboard &amp; impor</button><button class="btn ghost" id="aiImp" type="button">Impor dari kotak di atas</button></div></section>';
 }
 function copyText(t,msg){
   function fb(){var ta=document.createElement("textarea");ta.value=t;ta.style.cssText="position:fixed;opacity:0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast(msg);}catch(e){toast("Gagal menyalin");}ta.remove();}
@@ -1430,6 +1430,15 @@ function bindSoal(){
   function read(){aiForm={mapel:g("aiM").value,kelas:g("aiK").value,tipe:g("aiT").value,tingkat:g("aiL").value,n:Math.max(1,Math.min(20,Math.round(+g("aiN").value)||5)),topik:g("aiTopik").value.trim()};return aiForm;}
   ["aiM","aiK","aiT","aiL","aiN","aiTopik"].forEach(function(i){g(i).onchange=read;});
   g("aiCopy").onclick=function(){var o=read();if(!o.topik)return g("aiErr").textContent="Isi topik atau materi.";g("aiErr").textContent="";copyText(aiPrompt(o),"Perintah AI disalin");};
+  g("aiGem").onclick=function(){
+    var o=read();if(!o.topik)return g("aiErr").textContent="Isi topik atau materi.";g("aiErr").textContent="";
+    window.open("https://gemini.google.com/app","_blank","noopener");
+    copyText(aiPrompt(o),"Perintah disalin. Di Gemini, tempel lalu kirim. Setelah selesai, salin jawabannya dan kembali ke sini");
+  };
+  g("aiClip").onclick=function(){
+    if(!navigator.clipboard||!navigator.clipboard.readText){g("aiErr2").textContent="Browser ini tidak bisa membaca clipboard. Tempel manual di kotak lalu klik Impor.";return;}
+    navigator.clipboard.readText().then(function(t){g("aiPaste").value=t;g("aiImp").click();},function(){g("aiErr2").textContent="Izin clipboard ditolak. Tempel manual di kotak lalu klik Impor.";});
+  };
   g("aiImp").onclick=function(){
     var o=read();g("aiErr2").textContent="";
     try{var r=parseSoal(g("aiPaste").value,o);if(!r.length)throw new Error("Tidak ada soal yang valid.");
