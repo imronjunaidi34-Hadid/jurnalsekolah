@@ -603,7 +603,7 @@ function impRole(){
   S.flags.role=1;
 }
 function ensure(){
-  if(!S.admin)S.admin=[];if(!S.tugas)S.tugas=[];if(!S.berkas)S.berkas=[];if(!S.soal)S.soal=[];if(!S.hasil)S.hasil=[];if(!S.ekskul)S.ekskul=[];if(!S.ekskulAbsen)S.ekskulAbsen=[];
+  if(!S.admin)S.admin=[];if(!S.tugas)S.tugas=[];if(!S.berkas)S.berkas=[];if(!S.soal)S.soal=[];if(!S.hasil)S.hasil=[];if(!S.tugas)S.tugas=[];if(!S.karya)S.karya=[];if(!S.ekskul)S.ekskul=[];if(!S.ekskulAbsen)S.ekskulAbsen=[];
   if(!S.flags)S.flags={};
   if(!S.auth)S.auth={};
   if(!S.presensi)S.presensi=seedPres();
@@ -671,6 +671,8 @@ var ROUTES=[
  {id:"nilai",label:"Jurnal &amp; nilai",icon:"note"},
  {id:"ujian",label:"Paket ujian",icon:"exam"},
  {id:"soal",label:"Bank soal",icon:"note"},
+ {id:"hasil",label:"Hasil ujian",icon:"exam"},
+ {id:"karya",label:"Karya siswa",icon:"note"},
  {id:"jadwal",label:"Jadwal ujian",icon:"cal"},
  {id:"sarpras",label:"Sarpras",icon:"box"},
  {id:"izin",label:"Lapor izin",icon:"mail"},
@@ -876,6 +878,186 @@ function openJamPel(){
       for(var i=0;i<ls.length;i++)if(!JAM_RE.test(ls[i]))return g("jpErr").textContent="Format salah di hari ke-"+d+": \""+ls[i]+"\". Contoh benar: 1 07.15-07.50";}
     S.jamPel=cfg;save();closeModal();toast("Jam pelajaran disimpan");
   };
+}
+
+/* ---------- Karya siswa ---------- */
+var JENIS_KARYA=[["foto","Foto"],["audio","Rekaman suara"],["video","Video"],["dok","Dokumen PDF"]];
+function canTugas(t){return can("ujian")||(!!t.oleh&&t.oleh===GURU.nama);}
+function karyaUrl(t){return location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,"")+"karya.html?t="+encodeURIComponent(t.token);}
+function karyaOf(t){return (S.karya||[]).filter(function(k){return k.tugasId===t.id;});}
+function fsize(b){b=+b||0;return b>=1048576?(b/1048576).toFixed(1)+" MB":Math.max(1,Math.round(b/1024))+" KB";}
+function shareModal(title,url,tk,msg,aktif){
+  openModal('<h2>'+esc(title)+'</h2>'+(aktif?'':'<p class="err">Sedang nonaktif. Aktifkan dulu supaya siswa bisa masuk.</p>')+
+   '<p class="sub">Siswa cukup membuka tautan di HP, mengisi nama dan kelas. Tidak perlu login.</p>'+
+   '<div class="field"><label for="shUrl">Tautan</label><input type="text" id="shUrl" readonly value="'+esc(url)+'"></div>'+
+   '<div class="tools"><button class="btn" id="shCopy" type="button">Salin tautan</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(msg)+'">Kirim lewat WhatsApp</a><button class="btn ghost" id="shMsg" type="button">Salin pesan lengkap</button><button class="btn ghost" id="shX" type="button">Tutup</button></div>'+
+   '<p class="sub" style="margin-top:10px">Atau siswa membuka halaman karya lalu mengetik token <b>'+esc(tk)+'</b>.</p>');
+  document.getElementById("shCopy").onclick=function(){copyText(url,"Tautan disalin");};
+  document.getElementById("shMsg").onclick=function(){copyText(msg,"Pesan disalin");};
+  document.getElementById("shX").onclick=closeModal;
+}
+function vKarya(){
+  var ls=S.tugas.filter(canTugas);
+  var rows=ls.map(function(t){
+    var n=karyaOf(t).length,jn=(t.jenis||[]).map(function(j){var f=JENIS_KARYA.find(function(x){return x[0]===j;});return f?f[1]:j;}).join(", ");
+    return '<div class="row" data-id="'+esc(t.id)+'">'+
+     '<div class="t"><b>'+esc(t.judul)+'</b><em>'+esc(t.mapel)+'</em><br><span class="sub">'+esc(jn)+' · maks. '+(t.maxmb||20)+' MB</span><br><span class="token">Token: <code>'+esc(t.token)+'</code></span></div>'+
+     '<div><span class="mini">Kelas</span>'+chips(t.kelas)+'</div>'+
+     '<div><span class="mini">Karya masuk</span><span class="big">'+n+'</span></div>'+
+     '<div><span class="mini">Batas</span>'+(t.batas?esc(fmtShort(t.batas)):'<span class="sub">Tanpa batas</span>')+'<br>'+(t.aktif?'<span class="pill ok">Aktif</span>':'<span class="pill">Nonaktif</span>')+'</div>'+
+     '<div class="acts"><button class="btn sm" data-act="share" type="button">Bagikan</button><button class="btn ghost sm" data-act="lihat" type="button">Lihat karya ('+n+')</button><button class="btn ghost sm" data-act="edit" type="button">Ubah</button><button class="btn ghost sm" data-act="toggle" type="button">'+(t.aktif?'Nonaktifkan':'Aktifkan')+'</button><button class="btn danger sm" data-act="hapus" type="button">Hapus</button></div></div>';
+  }).join("");
+  return '<div class="head"><div><h1>Karya siswa</h1><p>Buat tugas, bagikan tautannya, lalu siswa mengunggah foto, rekaman suara, video, atau PDF dari HP mereka.</p></div><div class="tools"><button class="btn" id="newTugas" type="button">'+ic("plus",18)+' Buat tugas karya</button></div></div>'+
+   '<section class="card"><div class="rows">'+(rows||'<div class="empty">Belum ada tugas karya. Klik "Buat tugas karya".</div>')+'</div></section>'+
+   (SB_ON?'':'<p class="err">Fitur ini membutuhkan koneksi ke Supabase.</p>');
+}
+function bindKarya(){
+  bersihLama();
+  document.getElementById("newTugas").onclick=function(){openTugasForm(null);};
+  $view.querySelectorAll(".row [data-act]").forEach(function(b){b.onclick=function(){
+    var id=b.closest(".row").dataset.id,t=S.tugas.find(function(x){return x.id===id;});if(!t)return;
+    var a=b.dataset.act;
+    if(a==="share")return shareModal("Bagikan tugas karya",karyaUrl(t),t.token,"Tugas karya "+t.mapel+": "+t.judul+"\nKumpulkan di HP: "+karyaUrl(t)+"\nToken: "+t.token+(t.batas?"\nBatas: "+t.batas:""),t.aktif);
+    if(a==="lihat")return openGaleri(t);
+    if(a==="edit")return openTugasForm(t);
+    if(a==="toggle"){t.aktif=!t.aktif;toast(t.judul+(t.aktif?" dibuka":" ditutup"));}
+    if(a==="hapus"){
+      if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin? Karya ikut terhapus";return;}
+      var ps=[];karyaOf(t).forEach(function(k){ps=ps.concat(pathsOf(k));});
+      hapusBerkas(ps).then(function(ok){
+        if(!ok)return toast("Gagal menghapus berkas dari Supabase. Tugas belum dihapus, coba lagi.");
+        S.karya=S.karya.filter(function(k){return k.tugasId!==id;});S.tugas=S.tugas.filter(function(x){return x.id!==id;});save();render();toast("Tugas dan semua karyanya dihapus total");
+      });
+      return;
+    }
+    save();render();
+  };});
+}
+function openTugasForm(t){
+  var isNew=!t,g=function(i){return document.getElementById(i);};
+  t=t||{judul:"",mapel:mapelOpts()[0],kelas:[],jenis:["foto"],maxmb:10,batas:"",petunjuk:""};
+  openModal('<h2>'+(isNew?'Buat tugas karya':'Ubah tugas karya')+'</h2><form class="form" id="ft" novalidate>'+
+   '<div class="field"><label for="tJudul">Judul tugas</label><input type="text" id="tJudul" value="'+esc(t.judul)+'" placeholder="Contoh: Rekaman bacaan surat Al-Ikhlas"></div>'+
+   '<div class="grid2"><div class="field"><label for="tMapel">Mata pelajaran</label><select id="tMapel">'+optList(mapelOpts(t.mapel),t.mapel)+'</select></div>'+
+   '<div class="field"><label for="tBatas">Batas kumpul (opsional)</label><input type="date" id="tBatas" value="'+esc(t.batas||"")+'"></div>'+
+   '<div class="field"><label for="tMb">Ukuran maks. per file</label><select id="tMb">'+optList(["5","10","20","25"],String(t.maxmb||10))+'</select></div></div>'+
+   '<div><span class="lbl">Kelas</span>'+kelasChecks("tk")+'</div>'+
+   '<div><span class="lbl">Jenis berkas yang boleh</span><div style="display:flex;gap:14px;flex-wrap:wrap">'+JENIS_KARYA.map(function(j){return '<label style="display:flex;gap:6px"><input type="checkbox" name="tj" value="'+j[0]+'"'+((t.jenis||[]).indexOf(j[0])>=0?' checked':'')+'> '+j[1]+'</label>';}).join("")+'</div></div>'+
+   '<div class="field"><label for="tPet">Petunjuk untuk siswa</label><textarea id="tPet" rows="3">'+esc(t.petunjuk||"")+'</textarea></div>'+
+   '<p class="err" id="tErr"></p><div class="tools"><button class="btn" type="submit">Simpan</button><button class="btn ghost" type="button" id="tBatal">Batal</button></div></form>');
+  [].forEach.call(document.querySelectorAll('input[name="tk"]'),function(x){x.checked=(t.kelas||[]).indexOf(x.value)>=0;});
+  g("tBatal").onclick=closeModal;
+  g("ft").onsubmit=function(e){
+    e.preventDefault();
+    var judul=g("tJudul").value.trim(),err=g("tErr"),
+        kelas=[].slice.call(document.querySelectorAll('input[name="tk"]:checked')).map(function(x){return x.value;}),
+        jenis=[].slice.call(document.querySelectorAll('input[name="tj"]:checked')).map(function(x){return x.value;});
+    if(!judul)return err.textContent="Isi judul tugas.";
+    if(!kelas.length)return err.textContent="Pilih minimal satu kelas.";
+    if(!jenis.length)return err.textContent="Pilih minimal satu jenis berkas.";
+    var d={judul:judul,mapel:g("tMapel").value,kelas:kelas,jenis:jenis,maxmb:+g("tMb").value,batas:g("tBatas").value,petunjuk:g("tPet").value.trim()};
+    if(isNew){
+      var tk;do{tk=token();}while(S.tugas.some(function(x){return x.token===tk;}));
+      d.id=uid();d.token=tk;d.aktif=true;d.oleh=GURU.nama;d.tgl=iso(new Date());S.tugas.unshift(d);
+    }else{for(var k in d)t[k]=d[k];if(!t.oleh)t.oleh=GURU.nama;}
+    save();closeModal();render();toast(isNew?"Tugas dibuat. Klik Bagikan untuk mengirim ke siswa":"Tugas diperbarui");
+  };
+}
+function pathsOf(k){return [k.path].concat(k.lama||[]).filter(Boolean);}
+function hapusBerkas(paths){
+  if(!paths.length)return Promise.resolve(true);
+  if(!SB_ON)return Promise.resolve(false);
+  return SB.storage.from("karya").remove(paths).then(function(r){return !r.error;},function(){return false;});
+}
+function bersihLama(){
+  var ps=[];(S.karya||[]).forEach(function(k){(k.lama||[]).forEach(function(p){ps.push(p);});});
+  if(!ps.length||!SB_ON)return;
+  hapusBerkas(ps).then(function(ok){if(!ok)return;S.karya.forEach(function(k){if(k.lama)delete k.lama;});save();});
+}
+function safeName(s){return String(s||"").replace(/[\\\/:*?"<>|]+/g,"_").replace(/\s+/g," ").trim().slice(0,80);}
+function dlName(k){var f=String(k.file||"karya"),m=f.match(/\.[A-Za-z0-9]{1,5}$/);return safeName(k.nama+" - "+k.kelas+" - "+f.replace(/\.[A-Za-z0-9]{1,5}$/,""))+(m?m[0]:"");}
+function saveBlob(b,name){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);}
+function loadZip(){return window.JSZip?Promise.resolve():new Promise(function(ok,no){var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";s.onload=ok;s.onerror=function(){no(new Error("JSZip"));};document.head.appendChild(s);});}
+function openGaleri(t){
+  var ks=karyaOf(t).sort(function(a,b){return String(a.kelas+a.nama)<String(b.kelas+b.nama)?-1:1;});
+  openModal('<h2>Karya: '+esc(t.judul)+'</h2><p class="sub">'+ks.length+' karya masuk. Isi nilai dan komentar, lalu klik Simpan nilai.</p>'+
+   '<div id="gal" style="max-height:55vh;overflow:auto">'+(ks.length?'<p class="sub">Memuat berkas…</p>':'<div class="empty">Belum ada karya yang dikirim.</div>')+'</div>'+
+   '<div class="tools" style="margin-top:12px"><button class="btn" id="gSave" type="button">Simpan nilai</button><button class="btn ghost" id="gZip" type="button">Unduh semua (ZIP)</button><button class="btn danger" id="gDel" type="button">Hapus semua karya</button><button class="btn ghost" id="gX" type="button">Tutup</button></div><p class="sub" id="gMsg" role="status"></p>');
+  var gal=document.getElementById("gal"),msg=function(m){document.getElementById("gMsg").textContent=m||"";};
+  document.getElementById("gX").onclick=closeModal;
+  document.getElementById("gSave").onclick=function(){
+    [].forEach.call(gal.querySelectorAll("[data-k]"),function(c){
+      var k=S.karya.find(function(x){return x.id===c.dataset.k;});if(!k)return;
+      var v=c.querySelector(".kn").value;k.nilai=v===""?null:Math.max(0,Math.min(100,+v));k.komentar=c.querySelector(".kc").value.trim();
+    });
+    save();toast("Nilai karya disimpan");
+  };
+  document.getElementById("gZip").onclick=function(){
+    if(!ks.length||!SB_ON)return msg("Belum ada karya untuk diunduh.");
+    msg("Menyiapkan ZIP… (video besar bisa lama)");
+    loadZip().then(function(){return Promise.all(ks.map(function(k){return SB.storage.from("karya").download(k.path).then(function(r){return {k:k,b:r.data};},function(){return {k:k,b:null};});}));}).then(function(rs){
+      var z=new window.JSZip(),csv=["sep=;",'"Nama";"Kelas";"Berkas";"Nilai";"Komentar"'],gagal=0,q=function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"';};
+      rs.forEach(function(r){if(!r.b){gagal++;return;}z.file(safeName(r.k.kelas)+"/"+dlName(r.k),r.b);csv.push([r.k.nama,r.k.kelas,dlName(r.k),r.k.nilai,r.k.komentar].map(q).join(";"));});
+      z.file("Rekap nilai.csv","\ufeff"+csv.join("\r\n"));
+      return z.generateAsync({type:"blob"}).then(function(b){saveBlob(b,"Karya-"+safeName(t.judul)+".zip");msg(gagal?gagal+" berkas gagal diunduh.":"ZIP terunduh.");});
+    }).catch(function(){msg("Gagal membuat ZIP. Periksa internet lalu coba lagi, atau unduh satu per satu.");});
+  };
+  document.getElementById("gDel").onclick=function(){
+    var b=this;if(!ks.length)return;
+    if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin? Berkas di Supabase ikut terhapus";return;}
+    var ps=[];ks.forEach(function(k){ps=ps.concat(pathsOf(k));});
+    msg("Menghapus…");
+    hapusBerkas(ps).then(function(ok){
+      if(!ok)return msg("Gagal menghapus berkas dari Supabase. Tidak ada yang dihapus, coba lagi.");
+      S.karya=S.karya.filter(function(x){return x.tugasId!==t.id;});save();openGaleri(t);toast("Semua karya dihapus total");
+    });
+  };
+  if(!ks.length)return;
+  if(!SB_ON){gal.innerHTML='<p class="err">Butuh koneksi Supabase untuk membuka berkas.</p>';return;}
+  SB.storage.from("karya").createSignedUrls(ks.map(function(k){return k.path;}),3600).then(function(r){
+    var map={};(r.data||[]).forEach(function(x){if(x.signedUrl)map[x.path]=x.signedUrl;});
+    gal.innerHTML=ks.map(function(k){
+      var u=map[k.path]||"",tp=String(k.tipe||""),pv;
+      if(!u)pv='<span class="sub">Berkas tidak ditemukan.</span>';
+      else if(tp.indexOf("image/")===0)pv='<img src="'+esc(u)+'" alt="Karya '+esc(k.nama)+'" loading="lazy" style="max-width:100%;max-height:240px;border-radius:8px">';
+      else if(tp.indexOf("audio/")===0)pv='<audio controls preload="none" src="'+esc(u)+'" style="width:100%"></audio>';
+      else if(tp.indexOf("video/")===0)pv='<video controls preload="none" playsinline src="'+esc(u)+'" style="max-width:100%;max-height:240px;border-radius:8px"></video>';
+      else pv='<a class="btn ghost sm" href="'+esc(u)+'" target="_blank" rel="noopener">Buka berkas</a>';
+      return '<div class="card" style="padding:10px;margin-bottom:10px" data-k="'+esc(k.id)+'"><b>'+esc(k.nama)+'</b> · '+esc(k.kelas)+'<br><span class="sub">'+esc(k.file)+' · '+fsize(k.ukuran)+' · '+esc(String(k.waktu||"").replace("T"," ").slice(5,16))+'</span>'+
+       (k.catatan?'<br><span class="sub">Catatan siswa: '+esc(k.catatan)+'</span>':'')+'<div style="margin:8px 0">'+pv+'</div>'+
+       '<div class="grid2"><div class="field"><label>Nilai</label><input type="number" min="0" max="100" class="kn" value="'+(k.nilai==null?"":k.nilai)+'"></div><div class="field"><label>Komentar guru</label><input type="text" class="kc" value="'+esc(k.komentar||"")+'"></div></div>'+
+       '<div class="acts"><button class="btn ghost sm" data-kdl="'+esc(k.id)+'" type="button">Unduh</button><button class="btn danger sm" data-kd="'+esc(k.id)+'" type="button">Hapus</button></div></div>';
+    }).join("");
+    [].forEach.call(gal.querySelectorAll("[data-kdl]"),function(b){b.onclick=function(){
+      var k=S.karya.find(function(x){return x.id===b.dataset.kdl;});if(!k)return;
+      b.disabled=true;
+      SB.storage.from("karya").download(k.path).then(function(r){b.disabled=false;if(r.error||!r.data)return msg("Gagal mengunduh berkas.");saveBlob(r.data,dlName(k));},function(){b.disabled=false;msg("Gagal mengunduh berkas.");});};});
+    [].forEach.call(gal.querySelectorAll("[data-kd]"),function(b){b.onclick=function(){
+      if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="Yakin?";return;}
+      var k=S.karya.find(function(x){return x.id===b.dataset.kd;});if(!k)return;
+      hapusBerkas(pathsOf(k)).then(function(ok){
+        if(!ok)return msg("Gagal menghapus berkas dari Supabase. Karya tidak dihapus, coba lagi.");
+        S.karya=S.karya.filter(function(x){return x.id!==k.id;});save();openGaleri(t);toast("Karya dihapus total");});};});
+  },function(){gal.innerHTML='<p class="err">Gagal memuat berkas. Periksa internet lalu buka lagi.</p>';});
+}
+
+/* ---------- Hasil ujian ---------- */
+function vHasil(){
+  var ls=S.ujian.filter(function(u){return canPaket(u)&&nButir(u)>0;});
+  var rows=ls.map(function(u){
+    var hs=hasilOf(u),pg=hs.filter(function(h){return h.skor!=null;}),avg=pg.length?(pg.reduce(function(s,h){return s+h.skor;},0)/pg.length).toFixed(1):"-";
+    return '<div class="row" data-id="'+esc(u.id)+'"><div class="t"><b>'+esc(String(u.nama).replace(/_/g," "))+'</b><em>'+esc(u.mapel)+'</em> <span class="pill dark">'+esc(u.jenis||"Ujian")+'</span></div>'+
+     '<div><span class="mini">Kelas</span>'+chips(u.kelas)+'</div>'+
+     '<div><span class="mini">Mengumpulkan</span><span class="big">'+hs.length+'</span> <span class="sub">siswa</span></div>'+
+     '<div><span class="mini">Rata-rata PG</span><span class="big">'+avg+'</span></div>'+
+     '<div class="acts"><button class="btn sm" data-hu="'+esc(u.id)+'" type="button">Lihat hasil</button></div></div>';
+  }).join("");
+  return '<div class="head"><div><h1>Hasil ujian &amp; ulangan</h1><p>Nilai siswa yang mengerjakan lewat tautan. Pilihan ganda dinilai otomatis, uraian dibaca guru.</p></div><div class="tools"><a class="btn ghost" href="#ujian">Paket ujian</a></div></div>'+
+   '<section class="card"><div class="rows">'+(rows||'<div class="empty">Belum ada paket ujian yang berisi soal. Buat dulu di <a href="#ujian">Paket ujian</a>, lalu bagikan tautannya ke siswa.</div>')+'</div></section>';
+}
+function bindHasil(){
+  $view.querySelectorAll("[data-hu]").forEach(function(b){b.onclick=function(){
+    var u=S.ujian.find(function(x){return x.id===b.dataset.hu;});if(u)openHasil(u);};});
 }
 
 /* ---------- Ujian ---------- */
@@ -1462,24 +1644,39 @@ function bindSoal(){
     g("aiGo").hidden=false;
     g("aiGo").onclick=function(){
       var o=read();if(!o.topik)return g("aiErr").textContent="Isi topik atau materi.";
-      g("aiErr").textContent="";var btn=g("aiGo");btn.disabled=true;btn.textContent="AI sedang menulis soal…";
-      SB.functions.invoke("ai-soal",{body:{prompt:aiPrompt(o)}}).then(function(res){
-        if(res.error)throw res.error;
-        if(res.data&&res.data.error)throw new Error(res.data.error);
-        var raw=String(res.data&&res.data.text||""),r;
-        try{r=parseSoal(raw,o);}catch(pe){
-          var cut=res.data&&res.data.finish==="MAX_TOKENS";
-          throw new Error((cut?"jawaban AI terpotong karena terlalu panjang, kurangi jumlah soal":pe.message)+' | awal jawaban AI: "'+raw.slice(0,160).replace(/\s+/g," ")+'"');
-        }
-        if(!r.length)throw new Error("AI tidak mengembalikan soal.");
-        S.soal=r.concat(S.soal);save();soalTab="bank";soalFM=o.mapel;soalFK=o.kelas;render();toast(r.length+" soal dibuat AI");
-      }).catch(function(e){
+      g("aiErr").textContent="";var btn=g("aiGo"),total=o.n,got=[],PER=5;btn.disabled=true;
+      function batch(){
+        var n=Math.min(PER,total-got.length),oo={mapel:o.mapel,kelas:o.kelas,tipe:o.tipe,tingkat:o.tingkat,n:n,topik:o.topik};
+        btn.textContent="AI menulis soal "+(got.length+1)+"-"+(got.length+n)+" dari "+total+"…";
+        var extra=got.length?" Jangan mengulang pertanyaan berikut: "+got.slice(-10).map(function(x){return String(x.q).slice(0,70);}).join(" | "):"";
+        return SB.functions.invoke("ai-soal",{body:{prompt:aiPrompt(oo)+extra}}).then(function(res){
+          if(res.error)throw res.error;
+          if(res.data&&res.data.error)throw new Error(res.data.error);
+          var raw=String(res.data&&res.data.text||""),r;
+          try{r=parseSoal(raw,oo);}catch(pe){
+            var cut=res.data&&res.data.finish==="MAX_TOKENS";
+            throw new Error((cut?"jawaban AI terpotong karena terlalu panjang":pe.message)+' | awal jawaban AI: "'+raw.slice(0,160).replace(/\s+/g," ")+'"');
+          }
+          if(!r.length)throw new Error("AI tidak mengembalikan soal.");
+          got=got.concat(r);
+          if(got.length<total)return batch();
+        });
+      }
+      function done(msg){
         var b2=g("aiGo");if(b2){b2.disabled=false;b2.textContent="Buat soal dengan AI";}
-        var m=String(e&&e.message||e);
-        if((e&&e.name==="FunctionsFetchError")||/Failed to send|FunctionsFetchError/i.test(m))m="HP atau jaringan ini tidak bisa menghubungi fungsi ai-soal (periksa internet, atau fungsi belum di-deploy di proyek Supabase yang sama dengan aplikasi)";
-        else if(/not found|404/i.test(m)||(e&&e.context&&e.context.status===404))m="fungsi ai-soal belum dipasang di Supabase";
-        else if(/non-2xx/i.test(m))m="fungsi ai-soal error di server (lihat tab Logs fungsi di Supabase)";
-        if(g("aiErr"))g("aiErr").textContent="AI belum berhasil: "+m+". Pakai Salin perintah AI sebagai gantinya.";
+        if(got.length){S.soal=got.concat(S.soal);save();soalTab="bank";soalFM=o.mapel;soalFK=o.kelas;render();toast(got.length+" soal dibuat AI"+(msg?", sisanya gagal":""));}
+        else if(g("aiErr"))g("aiErr").textContent="AI belum berhasil: "+msg+". Pakai Salin perintah AI sebagai gantinya.";
+      }
+      batch().then(function(){done("");},function(e){
+        var m=String(e&&e.message||e),st=e&&e.context&&e.context.status;
+        var rd=(e&&e.context&&typeof e.context.text==="function")?e.context.text().catch(function(){return "";}):Promise.resolve("");
+        rd.then(function(body){
+          if((e&&e.name==="FunctionsFetchError")||/Failed to send|FunctionsFetchError/i.test(m))m="HP atau jaringan ini tidak bisa menghubungi fungsi ai-soal (periksa internet, atau fungsi belum di-deploy di proyek Supabase yang sama dengan aplikasi)";
+          else if(st===404)m="fungsi ai-soal belum dipasang di Supabase";
+          else if(st===401)m="sesi login habis, keluar lalu masuk lagi";
+          else if(st)m="fungsi ai-soal error di server (kode "+st+(body?": "+String(body).slice(0,160).replace(/\s+/g," "):"")+"). Lihat tab Logs fungsinya di Supabase";
+          done(m);
+        });
       });
     };
   }
@@ -2427,7 +2624,7 @@ function openPresForm(){
 }
 
 function bindBeranda(){var b=document.getElementById("absenBtn");if(b)b.onclick=function(){openSelfie();};bindJp();}
-var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],absen:[vAbsen,bindAbsen],nilai:[vNilai,bindNilai],guru:[vGuru,bindGuru],ujian:[vUjian,bindUjian],soal:[vSoal,bindSoal],jadwal:[vJadwal,bindJadwal],sarpras:[vSarpras,bindSarpras],izin:[vIzin,bindIzin],izinsemua:[vIzinSemua,bindIzinSemua],materi:[vMateri,bindMateri],admin:[vAdmin,bindAdmin],ekstra:[vEkskul,bindEkskul],tugas:[vTugas,bindTugas]};
+var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],absen:[vAbsen,bindAbsen],nilai:[vNilai,bindNilai],guru:[vGuru,bindGuru],ujian:[vUjian,bindUjian],soal:[vSoal,bindSoal],hasil:[vHasil,bindHasil],karya:[vKarya,bindKarya],jadwal:[vJadwal,bindJadwal],sarpras:[vSarpras,bindSarpras],izin:[vIzin,bindIzin],izinsemua:[vIzinSemua,bindIzinSemua],materi:[vMateri,bindMateri],admin:[vAdmin,bindAdmin],ekstra:[vEkskul,bindEkskul],tugas:[vTugas,bindTugas]};
 function cur(){var h=(location.hash||"").slice(1);return VIEWS[h]?h:"beranda";}
 var lastRoute="";
 function render(keepFocus){
@@ -2439,7 +2636,7 @@ function render(keepFocus){
 }
 
 /* ---------- Notifikasi & akun ---------- */
-var notifSeen=null,notifAnn=null,notifBaseT=0,notifIcons={izin:"mail",izinsemua:"mail",presensi:"check",sarpras:"box"};
+var notifSeen=null,notifAnn=null,notifBaseT=0,notifIcons={karya:"note",hasil:"note",izin:"mail",izinsemua:"mail",presensi:"check",sarpras:"box"};
 function seenKey(){return "esmo-seen-"+(GURU.id||"x");}
 function notifSave(){try{localStorage.setItem(seenKey(),JSON.stringify(notifSeen));}catch(e){}}
 function notifItems(){
@@ -2447,6 +2644,14 @@ function notifItems(){
   (S.izin||[]).forEach(function(i){
     if(i.guru&&i.guru!==me&&can("izinLihat")&&i.status==="Menunggu")out.push({k:"izin:"+i.id,r:"izinsemua",t:"Izin baru dari "+i.guru,d:(i.mapel||"")+" · "+(i.kelas||"")+" · "+fmtShort(i.tgl)+" jam "+(i.jam||"-")});
     if(i.guru===me&&i.status&&i.status!=="Menunggu")out.push({k:"izs:"+i.id+":"+i.status,r:"izin",t:"Izin Anda "+String(i.status).toLowerCase(),d:(i.mapel||"")+" · "+fmtShort(i.tgl)+(i.oleh?" · oleh "+i.oleh:"")});
+  });
+  (S.karya||[]).forEach(function(k){
+    var t=S.tugas.find(function(x){return x.id===k.tugasId;});
+    if(t&&canTugas(t))out.push({k:"karya:"+k.id+":"+k.waktu,r:"karya",t:k.nama+" mengumpulkan karya",d:(k.kelas||"")+" · "+String(t.judul)});
+  });
+  (S.hasil||[]).forEach(function(h){
+    var u=S.ujian.find(function(x){return x.id===h.ujianId;});
+    if(u&&canPaket(u))out.push({k:"hasil:"+h.id,r:"hasil",t:h.nama+" mengumpulkan "+String(u.nama).replace(/_/g," "),d:(h.kelas||"")+(h.skor!=null?" · skor "+h.skor:"")});
   });
   if(can("izinLihat"))(S.absenGuru||[]).forEach(function(a){
     if(a.tgl===today&&a.nama!==me)out.push({k:"absen:"+a.id,r:"presensi",t:a.nama+" sudah absen",d:"Hadir pukul "+String(a.jam||"").replace(":",".")});
@@ -2542,7 +2747,7 @@ document.addEventListener("click",function(ev){
 window.addEventListener("hashchange",function(){closeModal();render();window.scrollTo(0,0);});
 document.getElementById("resetBtn").onclick=function(){S=seed();ensure();save();render();toast("Data contoh dikembalikan");};
 /* ---------- Penyimpanan server (db) ---------- */
-var COLS=["ujian","jadwal","booking","izin","materi","presensi","jurnal","barang","pinjam","rusak","siswa","nilai","guru","absenGuru","absenSiswa","admin","tugas","berkas","soal","hasil","ekskul","ekskulAbsen","cfg"];
+var COLS=["ujian","jadwal","booking","izin","materi","presensi","jurnal","barang","pinjam","rusak","siswa","nilai","guru","absenGuru","absenSiswa","admin","tugas","berkas","soal","hasil","tugas","karya","ekskul","ekskulAbsen","cfg"];
 var DB=null,dbMode="off",dbTimer=null,synced={},serverDocs={},got={},inflight={},wq=Promise.resolve(),warned=false,canWrite=true,isEditor=true,formDirty=false,paintWait=false;
 /* ---------- Absen siswa ---------- */
 var absKelas=null,absTgl=iso(new Date()),absEdit=false;
@@ -2684,7 +2889,7 @@ function toDocs(){
     Object.keys(o).forEach(function(sid){var r=o[sid];d.nilai[p[0]+"~"+slug(p[1])+"~"+sid]={kelas:p[0],mapel:p[1],sid:sid,f:clone(r.f||{}),s:clone(r.s||{}),sas:r.sas==null?null:r.sas};});
   });
   d.guru=listDocs(S.guru);
-  d.admin=listDocs(S.admin);d.berkas=listDocs(S.berkas);d.ekskul=listDocs(S.ekskul);d.ekskulAbsen=listDocs(S.ekskulAbsen);d.soal=listDocs(S.soal);d.hasil=listDocs(S.hasil);d.tugas=listDocs(S.tugas);d.absenGuru=listDocs(S.absenGuru);d.absenSiswa=listDocs(S.absenSiswa);
+  d.admin=listDocs(S.admin);d.berkas=listDocs(S.berkas);d.ekskul=listDocs(S.ekskul);d.ekskulAbsen=listDocs(S.ekskulAbsen);d.soal=listDocs(S.soal);d.hasil=listDocs(S.hasil);d.tugas=listDocs(S.tugas);d.karya=listDocs(S.karya);d.tugas=listDocs(S.tugas);d.absenGuru=listDocs(S.absenGuru);d.absenSiswa=listDocs(S.absenSiswa);
   d.cfg={main:clone(S.nilaiCfg),jp:clone(S.jp||jpDefault()),piket:{gid:S.piketId||"",day:S.piketDay||"",ids:clone(S.piketIds||[])},flags:clone(S.flags||{}),auth:clone(S.auth||{}),jam:clone(S.jamPel||jamDefault())};
   return d;
 }
@@ -2699,7 +2904,7 @@ function applyDocs(sd){
   var sis={};arrOf(sd,"siswa").forEach(function(s){(sis[s.kelas]=sis[s.kelas]||[]).push({id:s.id,nama:s.nama,jk:s.jk,nis:s.nis||""});});S.siswa=sis;
   var nil={};Object.keys(sd.nilai||{}).forEach(function(id){var d=sd.nilai[id],key=d.kelas+"|"+d.mapel;nil[key]=nil[key]||{};nil[key][d.sid]={f:clone(d.f||{}),s:clone(d.s||{}),sas:d.sas==null?null:d.sas};});S.nilai=nil;
   if(sd.cfg&&sd.cfg.main)S.nilaiCfg=clone(sd.cfg.main);else if(!S.nilaiCfg)S.nilaiCfg={kktp:75,bf:1,bs:1,bsas:1};
-  S.admin=arrOf(sd,"admin");S.berkas=arrOf(sd,"berkas");S.ekskul=arrOf(sd,"ekskul");S.ekskulAbsen=arrOf(sd,"ekskulAbsen");S.soal=arrOf(sd,"soal");S.hasil=arrOf(sd,"hasil");S.tugas=arrOf(sd,"tugas");S.absenGuru=arrOf(sd,"absenGuru");S.absenSiswa=arrOf(sd,"absenSiswa");
+  S.admin=arrOf(sd,"admin");S.berkas=arrOf(sd,"berkas");S.ekskul=arrOf(sd,"ekskul");S.ekskulAbsen=arrOf(sd,"ekskulAbsen");S.soal=arrOf(sd,"soal");S.hasil=arrOf(sd,"hasil");S.tugas=arrOf(sd,"tugas");S.karya=arrOf(sd,"karya");S.tugas=arrOf(sd,"tugas");S.absenGuru=arrOf(sd,"absenGuru");S.absenSiswa=arrOf(sd,"absenSiswa");
   S.flags=clone((sd.cfg&&sd.cfg.flags)||{});S.auth=clone((sd.cfg&&sd.cfg.auth)||{});
   S.jp=(sd.cfg&&sd.cfg.jp)||null;S.jamPel=(sd.cfg&&sd.cfg.jam)||null;S.piketDay=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.day)||"";S.guru=arrOf(sd,"guru");S.piketId=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.gid)||"";S.piketIds=(sd.cfg&&sd.cfg.piket&&sd.cfg.piket.ids)||(S.piketId?[S.piketId]:[]);
 }
