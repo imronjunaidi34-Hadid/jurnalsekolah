@@ -1466,7 +1466,12 @@ function bindSoal(){
       SB.functions.invoke("ai-soal",{body:{prompt:aiPrompt(o)}}).then(function(res){
         if(res.error)throw res.error;
         if(res.data&&res.data.error)throw new Error(res.data.error);
-        var r=parseSoal(String(res.data&&res.data.text||""),o);if(!r.length)throw new Error("AI tidak mengembalikan soal.");
+        var raw=String(res.data&&res.data.text||""),r;
+        try{r=parseSoal(raw,o);}catch(pe){
+          var cut=res.data&&res.data.finish==="MAX_TOKENS";
+          throw new Error((cut?"jawaban AI terpotong karena terlalu panjang, kurangi jumlah soal":pe.message)+' | awal jawaban AI: "'+raw.slice(0,160).replace(/\s+/g," ")+'"');
+        }
+        if(!r.length)throw new Error("AI tidak mengembalikan soal.");
         S.soal=r.concat(S.soal);save();soalTab="bank";soalFM=o.mapel;soalFK=o.kelas;render();toast(r.length+" soal dibuat AI");
       }).catch(function(e){
         var b2=g("aiGo");if(b2){b2.disabled=false;b2.textContent="Buat soal dengan AI";}
