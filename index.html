@@ -283,6 +283,12 @@ nav.menu a{position:relative}
 nav.menu a .nb{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;font-style:normal}
 .nrow{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;text-decoration:none;color:var(--ink);border:1.5px solid var(--line);background:var(--surface)}
 .nrow.new{border-color:var(--primary);background:var(--primary-soft)}
+.npanel{border:1.5px solid var(--primary);animation:npin .35s ease}
+.npanel .nlist{display:grid;gap:8px;margin:10px 0}
+.npanel .np-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.npanel h2{margin:0;font-size:17px}
+@keyframes npin{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.npanel{animation:none}}
 .nrow .ni{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);color:var(--primary)}
 .nrow b{display:block;font-size:14px}.nrow span.d{display:block;color:var(--muted);font-size:13px}
 .jp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.jp-big{display:block;font-size:17px;line-height:1.35;margin-top:2px}.jpd{border:1.5px solid var(--line);border-radius:12px;padding:8px 12px;margin:0;min-width:0}.jpd legend{font-weight:700;padding:0 6px}
@@ -779,7 +785,7 @@ function vBeranda(){
   if(can("izinLihat"))tiles.splice(7,0,["izinsemua","mail","Laporan izin guru","Setujui dan pantau izin semua guru",""]);
   return '<div class="head" style="align-items:center"><div style="display:flex;gap:14px;align-items:center;min-width:0"><img class="logo" src="'+LOGO+'" alt="Logo sekolah" width="72" height="64"><div><p style="margin:0 0 2px;font-weight:600;color:var(--primary)">Selamat datang, '+esc(GURU.nama)+'</p><h1>Dashboard guru</h1><p style="margin:2px 0 0"><b>'+SEKOLAH+'</b><br>'+esc(fmtLong(today))+'</p></div></div>'+
    '<div class="meta"><span class="pill dark">Role: '+ROLE_LBL[myRole()]+'</span>'+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+jpPills()+'</div></div>'+
-   vLive()+absenStrip()+
+   notifPanel(notifSeen?notifItems():[])+vLive()+absenStrip()+
    '<div class="stats">'+
      '<div class="stat"><b>'+(S.absenGuru||[]).filter(function(a){return a.tgl===today;}).length+'/'+S.guru.length+'</b><span>Guru sudah absen hari ini</span></div>'+
      '<div class="stat"><b>'+aktif+'</b><span>Ujian aktif</span></div>'+
@@ -2735,7 +2741,52 @@ function notifCounts(){
   var c={};if(!notifSeen)return c;
   notifItems().forEach(function(x){if(!notifSeen[x.k])c[x.r]=(c[x.r]||0)+1;});return c;
 }
+/* ---------- Push notifikasi (seperti WhatsApp, walau aplikasi tertutup) ---------- */
+var pushOn=false,pushTried=false;
+function pushSupported(){return !!(SB_ON&&"serviceWorker" in navigator&&window.PushManager&&window.Notification);}
+function u8(b){var p="=".repeat((4-b.length%4)%4),s=(b+p).replace(/-/g,"+").replace(/_/g,"/"),r=atob(s),o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+function swActive(reg){return new Promise(function(ok){if(reg.active)return ok(reg);var w=reg.installing||reg.waiting;if(!w)return ok(reg);w.addEventListener("statechange",function(){if(w.state==="activated")ok(reg);});});}
+function pushSubscribe(){
+  var reg,key;
+  return SB.functions.invoke("push",{body:{action:"key"}}).then(function(r){
+    if(r.error)throw r.error;
+    if(!r.data||!r.data.key)throw new Error((r.data&&r.data.error)||"kunci push tidak tersedia");
+    key=r.data.key;
+    return navigator.serviceWorker.register("push-sw.js",{scope:"./push/"});
+  }).then(swActive).then(function(rg){reg=rg;return rg.pushManager.getSubscription();}).then(function(sub){
+    return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
+  }).then(function(sub){
+    return SB.functions.invoke("push",{body:{action:"subscribe",sub:sub.toJSON(),guru:GURU.nama,izin_lihat:!!can("izinLihat"),admin:!!can("ujian")}});
+  }).then(function(r){
+    if(r.error)throw r.error;if(r.data&&r.data.error)throw new Error(r.data.error);pushOn=true;
+  });
+}
+function pushEnable(){return Notification.requestPermission().then(function(p){if(p!=="granted")throw new Error("izin");return pushSubscribe();});}
+function pushSync(){if(pushTried||!pushSupported()||Notification.permission!=="granted")return;pushTried=true;pushSubscribe().catch(function(){});}
+function devNotif(t,body,tag){
+  if(pushOn||!window.Notification||Notification.permission!=="granted")return;
+  var o={body:body,tag:tag,icon:LOGO,badge:LOGO,vibrate:[120,60,120]};
+  /* Chrome Android hanya mengizinkan notifikasi lewat service worker */
+  var legacy=function(){try{new Notification(t,o);}catch(e){}};
+  if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration)navigator.serviceWorker.getRegistration().then(function(r){if(r&&r.showNotification)return r.showNotification(t,o);legacy();}).catch(legacy);
+  else legacy();
+}
+function notifPanel(items){
+  var un=notifSeen?items.filter(function(x){return !notifSeen[x.k];}):[];
+  if(!un.length)return '<div id="npanel"></div>';
+  return '<section class="card npanel" id="npanel" role="status" aria-live="polite"><div class="np-top"><h2>🔔 Masuk baru <span class="pill cls">'+un.length+'</span></h2>'+
+    '<div class="tools"><button class="btn ghost sm" id="npRead" type="button">Tandai dibaca</button><button class="btn ghost sm" id="npAll" type="button">Lihat semua</button></div></div>'+
+    '<div class="nlist">'+un.slice(0,5).map(function(x){return '<a class="nrow new" href="#'+x.r+'"><span class="ni">'+ic(notifIcons[x.r]||"mail",18)+'</span><span><b>'+esc(x.t)+'</b><span class="d">'+esc(x.d)+'</span></span></a>';}).join("")+'</div>'+
+    (un.length>5?'<p class="sub" style="margin:0">dan '+(un.length-5)+' lainnya. Klik Lihat semua.</p>':'')+'</section>';
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest&&e.target.closest("#npRead,#npAll");if(!b)return;
+  if(b.id==="npAll")return openNotif();
+  var items=notifItems();items.forEach(function(x){notifSeen[x.k]=1;});notifSave();notifPaint(items);renderMenu(cur());
+});
 function notifPaint(items){
+  var np=document.getElementById("npanel");
+  if(np){var tmp=document.createElement("div");tmp.innerHTML=notifPanel(items);if(tmp.firstChild&&tmp.firstChild.outerHTML!==np.outerHTML)np.replaceWith(tmp.firstChild);}
   var n=items.filter(function(x){return !notifSeen[x.k];}).length,b=document.getElementById("bellN");
   if(b){b.textContent=n>99?"99+":n;b.hidden=!n;}
   var bt=document.getElementById("bellBtn");if(bt)bt.setAttribute("aria-label","Notifikasi"+(n?", "+n+" belum dibaca":""));
@@ -2749,7 +2800,7 @@ function notifCheck(route){
     var m={},raw=null;try{raw=localStorage.getItem(seenKey());}catch(e){}
     if(raw){try{m=JSON.parse(raw)||{};}catch(e){m={};}}
     else items.forEach(function(x){if(x.r!=="izin"&&x.r!=="izinsemua")m[x.k]=1;});
-    notifSeen=m;notifAnn={};items.forEach(function(x){notifAnn[x.k]=1;});notifBaseT=Date.now();notifSave();
+    notifSeen=m;notifAnn={};items.forEach(function(x){notifAnn[x.k]=1;});notifBaseT=Date.now();notifSave();pushSync();
   }else{
     var fresh=items.filter(function(x){return !notifAnn[x.k];});
     fresh.forEach(function(x){notifAnn[x.k]=1;});
@@ -2757,7 +2808,7 @@ function notifCheck(route){
       var f=fresh[0];
       toast("🔔 "+f.t+(fresh.length>1?" (+"+(fresh.length-1)+" lainnya)":""));
       try{if(navigator.vibrate)navigator.vibrate([120,60,120]);}catch(e){}
-      try{if(window.Notification&&Notification.permission==="granted")new Notification(f.t,{body:f.d,tag:"esmo-"+f.k,icon:LOGO});}catch(e){}
+      devNotif(f.t,f.d,"esmo-"+f.k);
       var bt=document.getElementById("bellBtn");if(bt){bt.classList.remove("ring");void bt.offsetWidth;bt.classList.add("ring");}
     }
   }
@@ -2770,11 +2821,18 @@ function openNotif(){
   var rows=items.length?items.map(function(x){var nw=!(notifSeen&&notifSeen[x.k]);
     return '<a class="nrow'+(nw?' new':'')+'" href="#'+x.r+'" data-nl="1"><span class="ni">'+ic(notifIcons[x.r]||"mail",18)+'</span><span><b>'+esc(x.t)+(nw?' <span class="pill cls">Baru</span>':'')+'</b><span class="d">'+esc(x.d)+'</span></span></a>';}).join(""):'<p class="sub">Belum ada notifikasi. Izin, absen guru, dan peminjaman barang yang masuk akan muncul di sini.</p>';
   openModal('<h2>Notifikasi</h2><div class="nlist">'+rows+'</div><div class="tools">'+(items.length?'<button class="btn ghost" id="nRead" type="button">Tandai semua dibaca</button>':'')+
-    (perm==="default"?'<button class="btn ghost" id="nPerm" type="button">Aktifkan notifikasi perangkat</button>':'')+'<button class="btn ghost" id="nTutup" type="button">Tutup</button></div>'+
-    '<p class="sub" style="margin:12px 0 0">Notifikasi perangkat muncul selama aplikasi masih terbuka atau berjalan di latar belakang HP. Untuk laporan yang masuk saat aplikasi tertutup, cek lonceng ini saat membuka aplikasi.'+(perm==="denied"?' Izin notifikasi browser sedang diblokir.':'')+'</p>');
+    ((perm==="default"||(perm==="granted"&&!pushOn&&pushSupported()))?'<button class="btn ghost" id="nPerm" type="button">Aktifkan notifikasi HP</button>':'')+'<button class="btn ghost" id="nTutup" type="button">Tutup</button></div>'+
+    '<p class="sub" style="margin:12px 0 0">'+(pushOn?'Notifikasi HP aktif: pemberitahuan masuk seperti WhatsApp walau aplikasi ditutup.':'Aktifkan notifikasi HP agar pemberitahuan masuk seperti WhatsApp walau aplikasi ditutup. Di iPhone, tambahkan aplikasi ke Layar Utama dulu.')+(perm==="denied"?' Izin notifikasi browser sedang diblokir.':'')+'</p>');
   document.getElementById("nTutup").onclick=closeModal;
   var r=document.getElementById("nRead");if(r)r.onclick=function(){items.forEach(function(x){notifSeen[x.k]=1;});notifSave();closeModal();notifPaint(items);renderMenu(cur());};
-  var p=document.getElementById("nPerm");if(p)p.onclick=function(){try{Notification.requestPermission().then(function(){openNotif();});}catch(e){toast("Browser tidak mendukung");}};
+  var p=document.getElementById("nPerm");if(p)p.onclick=function(){
+    if(!window.Notification)return toast("Browser ini tidak mendukung notifikasi");
+    p.disabled=true;p.textContent="Mengaktifkan…";
+    pushEnable().then(function(){toast("Notifikasi HP aktif");openNotif();},function(e){
+      var m=String(e&&e.message||e);
+      toast(m==="izin"?"Izin notifikasi ditolak. Aktifkan lewat pengaturan situs di browser.":/non-2xx|not found|404|Failed to send/i.test(m)?"Fungsi push belum dipasang di Supabase.":"Gagal mengaktifkan: "+m);
+      openNotif();});
+  };
   [].slice.call($modal.querySelectorAll("[data-nl]")).forEach(function(a){a.addEventListener("click",function(){setTimeout(closeModal,0);});});
 }
 function themeSet(v){
