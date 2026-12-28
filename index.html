@@ -676,7 +676,7 @@ var ROUTES=[
  {id:"soal",label:"Bank soal",icon:"note"},
  {id:"hasil",label:"Hasil ujian",icon:"exam"},
  {id:"karya",label:"Karya siswa",icon:"note"},
- {id:"pengaturan",label:"Pengaturan",icon:"gear"},
+ {id:"pengaturan",label:"Pengaturan",icon:"gear",hide:true},
  {id:"jadwal",label:"Jadwal ujian",icon:"cal"},
  {id:"sarpras",label:"Sarpras",icon:"box"},
  {id:"izin",label:"Lapor izin",icon:"mail"},
@@ -690,7 +690,7 @@ var ROUTES=[
 ];
 function renderMenu(cur){
   var nc=notifCounts();
-  $menu.innerHTML=ROUTES.filter(function(r){return !r.perm||can(r.perm);}).map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span>'+(nc[r.id]?'<i class="nb" aria-label="'+nc[r.id]+' baru">'+nc[r.id]+'</i>':'')+'</a>';}).join("");
+  $menu.innerHTML=ROUTES.filter(function(r){return !r.hide&&(!r.perm||can(r.perm));}).map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span>'+(nc[r.id]?'<i class="nb" aria-label="'+nc[r.id]+' baru">'+nc[r.id]+'</i>':'')+'</a>';}).join("");
   var ac=$menu.querySelector('[aria-current]');if(ac&&ac.scrollIntoView&&window.innerWidth<=860){try{ac.scrollIntoView({inline:"center",block:"nearest"});}catch(e){}}
 }
 document.getElementById("sideUser").textContent=GURU.nama+" · Guru";
@@ -3015,7 +3015,8 @@ function themeSet(v){
 (function(){try{var t=localStorage.getItem("esmo-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
 function openMe(){
   var t="auto";try{t=localStorage.getItem("esmo-theme")||"auto";}catch(e){}
-  openModal('<h2>'+esc(GURU.nama)+'</h2><div class="meta"><span class="pill dark">'+esc(ROLE_LBL[myRole()])+'</span>'+(isPiket()?'<span class="pill warn">Piket</span>':'')+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+'</div>'+
+  openModal('<h2>'+esc(GURU.nama)+'</h2><div class="meta"><span class="pill dark">'+esc(ROLE_LBL[myRole()])+'</span>'+(isPiket()?'<span class="pill warn">Piket</span>':'')+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+((GURU.mapel||[]).length?'<span class="pill">'+esc(GURU.mapel.join(", "))+'</span>':'')+'</div>'+
+    '<div class="tools" style="margin-top:14px"><a class="btn" href="#pengaturan">'+ic("gear",18)+' Pengaturan dan profil</a></div>'+
     '<div class="field" style="margin-top:14px"><span class="lbl">Tampilan</span><div class="seg3">'+[["auto","Otomatis"],["light","Terang"],["dark","Gelap"]].map(function(x){return '<button class="btn '+(t===x[0]?'':'ghost')+' sm" data-th="'+x[0]+'" type="button">'+x[1]+'</button>';}).join("")+'</div></div>'+
     '<div class="tools" style="margin-top:16px"><button class="btn danger" id="meOut" type="button">Keluar</button><button class="btn ghost" id="meTutup" type="button">Tutup</button></div>');
   document.getElementById("meTutup").onclick=closeModal;
