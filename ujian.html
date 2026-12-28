@@ -28,11 +28,14 @@ button:disabled{opacity:.55}
 .big{font-size:44px;font-weight:800;color:var(--pri);margin:6px 0}
 .pill{display:inline-block;background:var(--soft);color:var(--pri);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;margin:0 4px 4px 0}
 [hidden]{display:none!important}
+.q p,.opt{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.cover{position:fixed;inset:0;background:var(--bg);z-index:30;display:grid;place-items:center;padding:20px}
+.cover .card{max-width:420px;text-align:center}
 </style></head><body>
 <div id="app"></div>
 <script>
 (function(){
-var app=document.getElementById("app"),P=new URLSearchParams(location.search),U=null,ST=null,tick=null,busy=false;
+var app=document.getElementById("app"),P=new URLSearchParams(location.search),U=null,ST=null,tick=null,busy=false,stopGuard=function(){};
 var $=function(t,a,c){var e=document.createElement(t);a=a||{};for(var k in a){if(k==="class")e.className=a[k];else if(k==="text")e.textContent=a[k];else if(k.slice(0,2)==="on")e[k]=a[k];else e.setAttribute(k,a[k]);}(c||[]).forEach(function(x){if(x!=null)e.appendChild(typeof x==="string"?document.createTextNode(x):x);});return e;};
 function clear(){clearInterval(tick);app.innerHTML="";}
 function key(t){return "uj_"+String(t).toUpperCase();}
@@ -77,7 +80,8 @@ function viewJoin(){
   }});
   app.appendChild($("div",{class:"wrap"},[$("div",{class:"card"},[$("span",{class:"pill",text:U.jenis}),$("span",{class:"pill",text:U.mapel}),$("h1",{text:U.nama.replace(/_/g," ")}),
     $("p",{class:"sub",text:U.butir.length+" soal · "+U.menit+" menit"}),$("label",{text:"Nama lengkap",for:"nm"}),nm,$("label",{text:"Kelas",for:"kl"}),kl,
-    $("p",{class:"sub",style:"margin-top:12px",text:"Kerjakan sendiri dan jangan tutup halaman ini. Jawaban tersimpan otomatis; bila HP mati, buka lagi tautan yang sama."}),er,go])]));
+    $("p",{class:"sub",style:"margin-top:12px",text:"Kerjakan sendiri dan jangan tutup halaman ini. Jawaban tersimpan otomatis; bila HP mati, buka lagi tautan yang sama."}),
+    (+U.keluarMax>0?$("p",{class:"err",style:"margin-top:8px",text:"Jangan membuka aplikasi atau tab lain (termasuk Google) selama ujian. Setiap keluar dari halaman dicatat guru, dan setelah "+U.keluarMax+" kali jawabanmu terkirim otomatis."}):$("p",{class:"sub",style:"margin-top:8px",text:"Keluar dari halaman ujian akan dicatat oleh guru."})),er,go])]));
 }
 function viewExam(){
   clear();
@@ -88,9 +92,11 @@ function viewExam(){
   ST.order.forEach(function(oi,pos){
     var b=U.butir[oi],c=$("div",{class:"card q"},[$("p",{},[$("b",{text:(pos+1)+". "}),b.q])]);
     if(b.tipe==="PG"){
-      (b.opts||[]).forEach(function(o,j){var L=String.fromCharCode(65+j),r=$("input",{type:"radio",name:"q"+oi,value:L}),lb=$("label",{class:"opt"+(ST.jawab[oi]===L?" on":"")},[r,$("span",{text:L+". "+o})]);
-        if(ST.jawab[oi]===L)r.checked=true;
-        r.onchange=function(){ST.jawab[oi]=L;lsSet(key(U.token),ST);[].forEach.call(c.querySelectorAll(".opt"),function(x){x.classList.remove("on");});lb.classList.add("on");count();};c.appendChild(lb);});
+      var no=(b.opts||[]).length;ST.oo=ST.oo||{};
+      if(!ST.oo[oi]||ST.oo[oi].length!==no){var pm=[],pi;for(pi=0;pi<no;pi++)pm.push(pi);ST.oo[oi]=U.acak?shuffle(no):pm;}
+      ST.oo[oi].forEach(function(oj,pos){var L=String.fromCharCode(65+pos),orig=String.fromCharCode(65+oj),r=$("input",{type:"radio",name:"q"+oi,value:orig}),lb=$("label",{class:"opt"+(ST.jawab[oi]===orig?" on":"")},[r,$("span",{text:L+". "+b.opts[oj]})]);
+        if(ST.jawab[oi]===orig)r.checked=true;
+        r.onchange=function(){ST.jawab[oi]=orig;lsSet(key(U.token),ST);[].forEach.call(c.querySelectorAll(".opt"),function(x){x.classList.remove("on");});lb.classList.add("on");count();};c.appendChild(lb);});
     }else{
       var ta=$("textarea",{placeholder:"Tulis jawaban di sini"});ta.value=ST.jawab[oi]||"";
       ta.oninput=function(){ST.jawab[oi]=ta.value;lsSet(key(U.token),ST);count();};c.appendChild(ta);
@@ -98,14 +104,29 @@ function viewExam(){
     wrap.appendChild(c);
   });
   var er=$("p",{class:"err"}),sb=$("button",{text:"Selesai & kirim jawaban",onclick:function(){var n=count();if(n<total&&!confirm((total-n)+" soal belum dijawab. Tetap kirim?"))return;send();}});
-  wrap.appendChild(er);wrap.appendChild(sb);app.appendChild(top);app.appendChild(wrap);count();
+  wrap.appendChild(er);wrap.appendChild(sb);app.appendChild(top);app.appendChild(wrap);count();lsSet(key(U.token),ST);
+  /* penjaga: catat keluar halaman, tutup layar saat disembunyikan, cegah salin */
+  var lim=+U.keluarMax||0,boxMsg=$("p",{class:"sub"}),box=$("div",{class:"card"},[$("h2",{text:"Jangan tinggalkan halaman ujian"}),boxMsg,$("button",{text:"Lanjutkan ujian",onclick:function(){cover.hidden=true;}})]),cover=$("div",{class:"cover",hidden:"hidden"},[box]);
+  app.appendChild(cover);
+  function vis(){
+    if(document.hidden){box.style.visibility="hidden";cover.hidden=false;return;}
+    if(!cover.hidden){
+      ST.keluar=(ST.keluar||0)+1;lsSet(key(U.token),ST);box.style.visibility="visible";
+      boxMsg.textContent="Kamu meninggalkan halaman ujian ("+ST.keluar+" kali"+(lim?" dari batas "+lim:"")+"). Guru dapat melihat catatan ini."+(lim&&ST.keluar>=lim?" Batas tercapai, jawabanmu dikirim otomatis.":"");
+      if(lim&&ST.keluar>=lim){stopGuard();send(true);}
+    }
+  }
+  function blockCopy(e){var t=e.target&&e.target.tagName;if(t==="TEXTAREA"||t==="INPUT")return;e.preventDefault();}
+  function blockKey(e){var k=String(e.key||"").toLowerCase();if((e.ctrlKey||e.metaKey)&&(k==="c"||k==="p"||k==="s"||k==="u")&&(e.target&&e.target.tagName!=="TEXTAREA")){e.preventDefault();}}
+  document.addEventListener("visibilitychange",vis);document.addEventListener("contextmenu",blockCopy);document.addEventListener("copy",blockCopy);document.addEventListener("cut",blockCopy);document.addEventListener("keydown",blockKey);
+  stopGuard=function(){document.removeEventListener("visibilitychange",vis);document.removeEventListener("contextmenu",blockCopy);document.removeEventListener("copy",blockCopy);document.removeEventListener("cut",blockCopy);document.removeEventListener("keydown",blockKey);};
   function send(auto){
     if(busy)return;busy=true;sb.disabled=true;er.textContent=auto?"Waktu habis. Mengirim jawaban…":"Mengirim…";
-    rpc("ujian_kirim",{p_token:U.token,p_nama:ST.nama,p_kelas:ST.kelas,p_jawab:ST.jawab}).then(function(r){
+    rpc("ujian_kirim",{p_token:U.token,p_nama:ST.nama,p_kelas:ST.kelas,p_jawab:ST.jawab,p_keluar:ST.keluar||0}).then(function(r){
       busy=false;
       if(r&&r.error){sb.disabled=false;er.textContent=r.error;return;}
       var res={skor:r.skor,benar:r.benar,totalPG:r.totalPG,essay:r.essay,tampil:U.tampil,nama:ST.nama};
-      lsSet(key(U.token),{done:true,res:res});viewDone(res);
+      lsSet(key(U.token),{done:true,res:res});stopGuard();viewDone(res);
     },function(e){busy=false;sb.disabled=false;er.textContent=netMsg(e)+" Jawaban Anda aman di HP, tekan kirim lagi saat sinyal ada.";});
   }
   function loop(){var left=Math.round((end-Date.now())/1000);tm.textContent=fmt(left);tm.className="timer"+(left<=60?" low":"");if(left<=0){clearInterval(tick);send(true);}}
