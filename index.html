@@ -903,11 +903,33 @@ function jamInfoText(tgl){
   var d=parseIso(tgl).getDay(),tb=jamTableTgl(tgl);
   return tb.length?"Jam pelajaran hari "+HARI_L[d]+(jamKhusus()[tgl]?" (jadwal khusus tanggal ini)":"")+": "+tb.map(function(x){return x.n+" ("+x.a.replace(":",".")+"-"+x.b.replace(":",".")+")";}).join(", "):"Jadwal jam hari "+HARI_L[d]+" belum diatur.";
 }
+/* dua dropdown "mulai / sampai jam ke"; hasilnya disimpan di input tersembunyi #<id> sebagai "1" atau "1-3" */
+function pilihJam(id,tgl,wajib){
+  var box=document.getElementById(id+"Box");if(!box)return;
+  var lama=document.getElementById(id),nilai=(String(lama?lama.value:"").match(/\d+/g)||[]),tb=tgl?jamTableTgl(tgl):[],H=function(x){return String(x).replace(":",".");};
+  if(!tb.length){
+    box.innerHTML='<div class="field"><label for="'+id+'">Jam ke'+(wajib?'':' (opsional)')+'</label><input type="text" id="'+id+'" placeholder="Contoh: 1-2" autocomplete="off"><span class="sub">Jadwal jam hari itu belum diatur, tulis nomor jamnya.</span></div>';return;
+  }
+  box.innerHTML='<div class="field"><label for="'+id+'A">Mulai jam ke'+(wajib?'':' (opsional)')+'</label><select id="'+id+'A"><option value="">'+(wajib?'-- Pilih --':'Tidak diisi')+'</option>'+tb.map(function(x){return '<option value="'+x.n+'">Jam ke '+x.n+' · '+H(x.a)+'</option>';}).join("")+'</select></div>'+
+    '<div class="field"><label for="'+id+'B">Sampai jam ke</label><select id="'+id+'B"></select><input type="hidden" id="'+id+'"></div>';
+  var A=document.getElementById(id+"A"),B=document.getElementById(id+"B"),V=document.getElementById(id);
+  function simpan(){V.value=A.value===""?"":(A.value===B.value?A.value:A.value+"-"+B.value);}
+  function akhir(ingin){
+    var ls=A.value===""?[]:tb.filter(function(x){return x.n>=+A.value;});
+    B.innerHTML=ls.length?ls.map(function(x){return '<option value="'+x.n+'">Jam ke '+x.n+' · '+H(x.b)+'</option>';}).join(""):'<option value="">-</option>';
+    B.disabled=!ls.length;
+    if(ls.some(function(x){return String(x.n)===String(ingin);}))B.value=ingin;
+    simpan();
+  }
+  if(nilai.length&&tb.some(function(x){return String(x.n)===nilai[0];}))A.value=nilai[0];
+  akhir(nilai[nilai.length-1]);
+  A.onchange=function(){akhir(B.value);};B.onchange=simpan;
+}
 function openJamLihat(){
   var HR=[[1,"Senin"],[2,"Selasa"],[3,"Rabu"],[4,"Kamis"],[5,"Jumat"],[6,"Sabtu"]],td=new Date().getDay(),g=function(i){return document.getElementById(i);};
   openModal('<h2>Jam pelajaran</h2><div class="field"><label for="jlHari">Hari</label><select id="jlHari">'+HR.map(function(h){return '<option value="'+h[0]+'"'+(h[0]===(td===0?1:td)?' selected':'')+'>'+h[1]+'</option>';}).join("")+Object.keys(jamKhusus()).filter(function(t){return t>=iso(new Date());}).sort().map(function(t){return '<option value="'+t+'"'+(t===iso(new Date())?' selected':'')+'>Khusus '+esc(fmtLong(t))+'</option>';}).join("")+'</select></div>'+
    '<div class="tw"><table><thead><tr><th>Jam ke</th><th>Mulai</th><th>Selesai</th></tr></thead><tbody id="jlBody"></tbody></table></div>'+
-   '<p class="sub">Jadwal jam diatur oleh admin atau kepala sekolah. Saat mengisi jurnal, tulis nomor jam di kolom Jam ke, dan jam presensi terisi otomatis.</p>'+
+   '<p class="sub">Jadwal jam diatur oleh admin atau kepala sekolah. Saat mengisi jurnal, pilih jam ke, dan jam presensi terisi otomatis.</p>'+
    '<div class="tools"><button class="btn ghost" id="jlX" type="button">Tutup</button></div>');
   function draw(){var v=g("jlHari").value,tb=v.length>2?jamTableTgl(v):jamTable(+v);g("jlBody").innerHTML=tb.length?tb.map(function(x){return '<tr><td><b>'+x.n+'</b></td><td>'+x.a.replace(":",".")+'</td><td>'+x.b.replace(":",".")+'</td></tr>';}).join(""):'<tr><td colspan="3" class="empty">Belum diatur.</td></tr>';}
   g("jlHari").onchange=draw;draw();g("jlX").onclick=closeModal;
@@ -1725,7 +1747,7 @@ function vIzin(){
   return '<div class="head"><div><h1>Lapor izin &amp; tugas</h1><p>Laporan dikirim ke guru piket. Lampirkan tugas agar siswa tetap belajar.</p></div></div>'+
    '<section class="card"><form class="form" id="fi" novalidate>'+
    '<div class="grid2"><div class="field"><label for="iTgl">Tanggal berhalangan</label><input type="date" id="iTgl" value="'+iso(new Date())+'"></div>'+
-   '<div class="field"><label for="iJam">Jam ke</label><input type="text" id="iJam" aria-describedby="iJamInfo" placeholder="Contoh: 1-2" autocomplete="off"><span class="sub" id="iJamInfo" role="status"></span></div>'+
+   '<div id="iJamBox" style="display:contents"></div>'+
    '<div class="field"><label for="iMapel">Mata pelajaran</label><select id="iMapel"><option value="">-- Pilih --</option>'+optList(mapelOpts())+'</select></div>'+
    '<div class="field"><label for="iKelas">Kelas</label><select id="iKelas"><option value="">-- Pilih --</option>'+optList(KELAS)+'</select></div>'+
    '<div class="field"><label for="iAlasan">Alasan</label><select id="iAlasan">'+optList(["Sakit","Izin keluarga","Dinas luar","Lainnya"])+'</select></div></div>'+
@@ -1820,13 +1842,13 @@ function bindIzinAksi(){
 }
 function bindIzin(){
   bindIzinAksi();
-  var tg=document.getElementById("iTgl"),jh=function(){document.getElementById("iJamInfo").textContent=jamInfoText(tg.value);};tg.addEventListener("change",jh);jh();
+  var tg=document.getElementById("iTgl"),jh=function(){pilihJam("iJam",tg.value,true);};tg.addEventListener("change",jh);jh();
   document.getElementById("fi").onsubmit=function(e){
     e.preventDefault();
     var g=function(id){return document.getElementById(id).value.trim();},err=document.getElementById("iErr");
     var f=document.getElementById("iFile").files[0];
     if(!g("iTgl"))return err.textContent="Pilih tanggal berhalangan.";
-    if(!g("iJam"))return err.textContent="Isi jam pelajaran yang ditinggalkan.";
+    if(!g("iJam"))return err.textContent="Pilih jam pelajaran yang ditinggalkan.";
     var jr=jamRange(g("iTgl"),g("iJam"));
     if(!jr)return err.textContent="Tulis nomor jam, contoh: 1-2.";
     if(jr.err)return err.textContent=jr.err;
@@ -2593,7 +2615,7 @@ function vJurnal(){
     '<div class="field"><label for="nTgl">Tanggal</label><input type="date" id="nTgl" value="'+esc(tgl)+'"></div>'+
     '<div class="field"><label for="nKelas">Kelas</label><select id="nKelas">'+optList(KELAS,kelas)+'</select></div>'+
     '<div class="field"><label for="nMapel">Mata pelajaran</label><select id="nMapel">'+optList(mapelOpts(mapel),mapel)+'</select></div>'+
-    '<div class="field"><label for="nJam">Jam ke (opsional)</label><input type="text" id="nJam" aria-describedby="nJamInfo" placeholder="Contoh: 1-2" inputmode="text" autocomplete="off"><span class="sub" id="nJamInfo" role="status"></span></div>'+
+    '<div id="nJamBox" style="display:contents"></div>'+
     '<div class="field"><label for="nJenis">Penilaian</label><select id="nJenis"><option value="F">Formatif (per TP)</option><option value="S">Sumatif lingkup materi</option><option value="A">SAS</option><option value="N">Tanpa penilaian</option></select></div>'+
     '<div class="field" id="fLM"><label for="nLM">Lingkup materi</label><select id="nLM"></select></div>'+
     '<div class="field" id="fTP"><label for="nTP">Tujuan pembelajaran</label><select id="nTP"><option value="1">TP 1</option><option value="2">TP 2</option><option value="3">TP 3</option><option value="4">TP 4</option></select></div></div>'+
@@ -2605,7 +2627,7 @@ function vJurnal(){
 function bindJurnal(){
   var $=function(id){return document.getElementById(id);};
   jurDraft=null;
-  function jamHint(){var e=$("nJamInfo");if(e)e.textContent=jamInfoText($("nTgl").value);}
+  function jamHint(){pilihJam("nJam",$("nTgl").value,false);}
   $("nTgl").addEventListener("change",jamHint);jamHint();
   function renderBox(){
     var j=$("nJenis").value,k=$("nKelas").value,m=$("nMapel").value,lm=+$("nLM").value||1,tp=+$("nTP").value||1,box=$("nBox");
