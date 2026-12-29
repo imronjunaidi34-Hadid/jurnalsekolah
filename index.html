@@ -493,6 +493,12 @@ html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100
 @keyframes turun{to{transform:translateY(40px);opacity:0}}
 @keyframes keKanan{to{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.route-in,.tab-in,.overlay.pergi,.overlay.pergi .card{animation:none!important}.overlay.pergi{display:none}}
+.pmenu{display:grid;gap:2px;margin:14px -8px 0;padding:10px 0 0;border-top:1px solid var(--line)}
+.pmenu a{display:flex;align-items:center;gap:16px;min-height:50px;padding:10px 16px;border-radius:999px;color:var(--muted);font-size:16px;font-weight:500;text-decoration:none}
+.pmenu a:hover,.pmenu a:active{background:var(--surface-2)}
+.pmenu a[aria-current="page"]{background:var(--primary-soft);color:var(--ink)}
+.pmenu a[aria-current="page"] svg{color:var(--primary)}
+.pmenu svg{flex:none}
 </style>
 
 </head><body>
@@ -901,7 +907,7 @@ var ROUTES=[
  {id:"ekstra",label:"Ekstrakurikuler",icon:"cup"},
  {id:"materi",label:"Kelola materi",icon:"book"},
  {id:"rapor",label:"E-rapor",icon:"cap",ext:"http://192.168.18.96:8080/rapor/"},
- {id:"guru",label:"Guru &amp; hak akses",icon:"shield"}
+ {id:"guru",label:"Guru &amp; hak akses",icon:"shield",hide:true}
 ];
 function renderMenu(cur){
   var nc=notifCounts();
@@ -3817,7 +3823,7 @@ function openMe(){
   var t="auto";try{t=localStorage.getItem("esmo-theme")||"auto";}catch(e){}
   var ini=(GURU.nama||"A").split(",")[0].replace(/^(M\.|Hj\.|H\.)\s*/,"").split(" ").slice(0,2).map(function(x){return x[0]||"";}).join("").toUpperCase();
   openModal('<button class="av" id="meAv" type="button" aria-label="Tutup profil">'+esc(ini)+'</button><h2>'+esc(GURU.nama)+'</h2><div class="meta"><span class="pill dark">'+esc(ROLE_LBL[myRole()])+'</span>'+(isPiket()?'<span class="pill warn">Piket</span>':'')+(GURU.wa?'<span class="pill ok">WA '+esc(GURU.wa)+'</span>':'')+((GURU.mapel||[]).length?'<span class="pill">'+esc(GURU.mapel.join(", "))+'</span>':'')+'</div>'+
-    '<div class="tools" style="margin-top:14px"><a class="btn" href="#pengaturan">'+ic("gear",18)+' Pengaturan dan profil</a></div>'+hariIni()+
+    '<nav class="pmenu" aria-label="Menu akun">'+[["pengaturan","gear","Pengaturan &amp; profil"],["guru","shield","Guru &amp; hak akses"]].map(function(m){return '<a href="#'+m[0]+'"'+(cur()===m[0]?' aria-current="page"':'')+'>'+ic(m[1],18)+'<span>'+m[2]+'</span></a>';}).join("")+'</nav>'+hariIni()+
     '<div class="field" style="margin-top:14px"><span class="lbl">Tampilan</span><div class="seg3">'+[["auto","Otomatis"],["light","Terang"],["dark","Gelap"]].map(function(x){return '<button class="btn '+(t===x[0]?'':'ghost')+' sm" data-th="'+x[0]+'" type="button">'+x[1]+'</button>';}).join("")+'</div></div>'+
     '<div class="tools" style="margin-top:16px"><button class="btn ghost" id="meTutup" type="button">Tutup</button></div>');
   $modal.classList.add("kanan");
