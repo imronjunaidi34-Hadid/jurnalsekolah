@@ -1899,7 +1899,7 @@ function vJadwal(){
     return '<div class="day">'+ic("cal",16)+' '+esc(fmtLong(d))+(d===today?' · hari ini':'')+'</div>'+days[d].map(function(j){
       var lb=j.jenis==="Libur";
       return '<div class="slot">'+(lb?'<div class="tm"><b>Libur</b><span>seharian</span></div>':'<div class="tm"><b>'+esc(j.mulai)+'</b><span>'+esc(j.selesai)+'</span></div>')+
-       '<div><h3>'+esc(j.mapel)+'</h3>'+(lb?'<div class="meta"><span class="pill cls">Seluruh kelas</span></div>':chips(j.kelas))+'</div>'+
+       '<div><h3>'+esc(j.mapel)+'</h3>'+(lb?'<div class="meta"><span class="pill cls">Seluruh kelas</span></div>':chips(j.kelas))+(!lb&&pulangUsai(j)?'<span class="sub">Setelah selesai siswa pulang</span>':'')+'</div>'+
        '<div class="ses">'+jenisPill(j,"warn")+(can("ujian")?' <button class="btn ghost sm" data-del="'+j.id+'" type="button" aria-label="Hapus jadwal '+esc(j.mapel)+'">Hapus</button>':'')+'</div></div>';
     }).join("");
   }).join("");
@@ -1917,7 +1917,7 @@ function bindJadwal(){
      '<div class="field" id="fMulai"><label for="jMulai">Mulai</label><input type="text" id="jMulai" value="07:00" placeholder="07:00"></div>'+
      '<div class="field" id="fSel"><label for="jSelesai">Selesai</label><input type="text" id="jSelesai" value="09:00" placeholder="09:00"></div>'+
      '<div class="field" id="fSesi"><label for="jSesi">Sesi</label><select id="jSesi"><option>1</option><option>2</option><option>3</option></select></div></div>'+
-     '<div id="fKelas"><span class="lbl">Kelas <span class="sub" id="jKelasNote">(untuk Rapat boleh dikosongkan)</span></span>'+kelasChecks("jk")+'</div><p class="err" id="jErr"></p>'+
+     '<div id="fKelas"><span class="lbl">Kelas <span class="sub" id="jKelasNote">(untuk Rapat boleh dikosongkan)</span></span>'+kelasChecks("jk")+'</div><label id="fPulang" style="display:none;gap:8px"><input type="checkbox" id="jPulang"> Setelah kegiatan selesai siswa pulang (tidak ada pelajaran lagi)</label><p class="err" id="jErr"></p>'+
      '<div class="tools"><button class="btn" type="submit">Simpan agenda</button><button class="btn ghost" type="button" id="jBatal">Batal</button></div></form>');
     document.getElementById("jBatal").onclick=closeModal;
     var $j=function(id){return document.getElementById(id);};
@@ -1930,6 +1930,7 @@ function bindJadwal(){
         [].slice.call(document.querySelectorAll('input[name="jk"]')).forEach(function(x){x.checked=this.value!=="Rapat";},this);
       }
       var lib=this.value==="Libur";
+      $j("fPulang").hidden=lib||ujian;$j("fPulang").style.display=lib||ujian?"none":"flex";$j("jPulang").checked=this.value==="Event"||this.value==="Class meeting";
       $j("fMulai").hidden=lib;$j("fSel").hidden=lib;$j("fKelas").hidden=lib;
       if(lib){$j("jMulai").value="00:00";$j("jSelesai").value="23:59";}
     };
@@ -1950,7 +1951,7 @@ function bindJadwal(){
       if(!k.length&&jenis!=="Rapat")return err.textContent="Pilih minimal satu kelas.";
       var sesi=ujian?+$j("jSesi").value:1,n=0,d=parseIso(tgl),end=parseIso(akhir||tgl);
       while(d<=end){
-        S.jadwal.push({id:uid()+n,jenis:jenis,tgl:iso(d),mulai:m,selesai:s,mapel:nama,kelas:k.slice(),sesi:sesi});
+        S.jadwal.push({id:uid()+n,jenis:jenis,tgl:iso(d),mulai:m,selesai:s,mapel:nama,kelas:k.slice(),sesi:sesi,pulang:!ujian&&jenis!=="Libur"&&$j("jPulang").checked});
         n++;d=addDays(d,1);
       }
       save();closeModal();render();toast(n>1?n+" hari agenda ditambahkan":"Agenda ditambahkan");
@@ -3383,7 +3384,7 @@ function vPresensi(){
   if(days.indexOf(selDay)<0)selDay=days.indexOf(today)>=0?today:days[0];
   var ents=S.presensi.filter(function(p){return days.indexOf(p.tgl)>=0&&(presAll||p.guru===GURU.nama)&&ajarAktif(p);});
   var acara=S.jadwal.filter(function(j){return days.indexOf(j.tgl)>=0;});
-  var minH=6,maxH=16;
+  var minH=6,maxH=14;
   acara.forEach(function(j){if(j.jenis!=="Libur"){minH=Math.min(minH,Math.floor(toMin(j.mulai)/60));maxH=Math.max(maxH,Math.ceil(toMin(j.selesai)/60));}});
   ents.forEach(function(p){minH=Math.min(minH,Math.floor(toMin(p.mulai)/60));maxH=Math.max(maxH,Math.ceil(toMin(p.selesai)/60));});
   var rows=maxH-minH,total=rows*HPX;
@@ -3408,7 +3409,7 @@ function vPresensi(){
   var label=weekOff===0?"Minggu ini":weekOff===1?"Minggu depan":weekOff===-1?"Minggu lalu":(weekOff>0?weekOff+" minggu lagi":(-weekOff)+" minggu lalu");
   var dayList=ents.filter(function(p){return p.tgl===selDay;}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
   var kgt=acara.filter(function(j){return j.tgl===selDay;}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
-  var kgtHtml=kgt.map(function(j){var l=j.jenis==="Libur";return '<div class="slot"><div class="tm">'+(l?'<b>Libur</b><span>seharian</span>':'<b>'+esc(j.mulai)+'</b><span>'+esc(j.selesai)+'</span>')+'</div><div><h3>'+esc(j.mapel)+'</h3><span class="sub">'+(l?'Tidak ada jam mengajar':'Jam mengajar yang bentrok ditiadakan'+(j.kelas&&j.kelas.length?' · Kelas '+esc(j.kelas.join(", ")):''))+'</span></div><div class="ses">'+jenisPill(j,"warn")+'</div></div>';}).join("");
+  var kgtHtml=kgt.map(function(j){var l=j.jenis==="Libur";return '<div class="slot"><div class="tm">'+(l?'<b>Libur</b><span>seharian</span>':'<b>'+esc(j.mulai)+'</b><span>'+esc(j.selesai)+'</span>')+'</div><div><h3>'+esc(j.mapel)+'</h3><span class="sub">'+(l?'Tidak ada jam mengajar':(pulangUsai(j)?'Siswa pulang setelah kegiatan, tidak ada pelajaran lagi':'Jam mengajar yang bentrok ditiadakan')+(j.kelas&&j.kelas.length?' · Kelas '+esc(j.kelas.join(", ")):''))+'</span></div><div class="ses">'+jenisPill(j,"warn")+'</div></div>';}).join("");
   var listHtml=dayList.map(function(p){
     var st=pStat(p),ok=st==="Hadir",mine=p.guru===GURU.nama;
     return '<div class="slot"><div class="tm"><b>'+esc(p.mulai)+'</b><span>'+esc(p.selesai)+'</span></div>'+
@@ -3460,12 +3461,14 @@ function bindPresensi(){
 function absenOf(nama,tgl){return (S.absenGuru||[]).find(function(a){return a.tgl===tgl&&a.nama===nama;});}
 /* jam mengajar yang tertimpa jadwal kegiatan (libur = seharian). Data tidak dihapus, jadi muncul lagi kalau kegiatannya dibatalkan. */
 function liburPada(tgl){return S.jadwal.find(function(j){return j.tgl===tgl&&j.jenis==="Libur";});}
+/* "siswa pulang setelah kegiatan": bawaan untuk Event dan Class meeting, bisa diatur per agenda */
+function pulangUsai(j){return j.pulang!==undefined?!!j.pulang:(j.jenis==="Event"||j.jenis==="Class meeting");}
 function acaraTabrak(tgl,kelas,mulai,selesai){
   return S.jadwal.find(function(j){
     if(j.tgl!==tgl)return false;
     if(j.jenis==="Libur")return true;
     if(j.kelas&&j.kelas.length&&j.kelas.indexOf(kelas)<0)return false;
-    return toMin(mulai)<toMin(j.selesai)&&toMin(selesai)>toMin(j.mulai);
+    return toMin(selesai)>toMin(j.mulai)&&(pulangUsai(j)||toMin(mulai)<toMin(j.selesai));
   });
 }
 function ajarAktif(p){return p.status==="Hadir"||!acaraTabrak(p.tgl,p.kelas,p.mulai,p.selesai);}
