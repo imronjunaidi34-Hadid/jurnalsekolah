@@ -29,6 +29,22 @@ css+="#menu a svg{width:34px;height:34px;padding:7px;box-sizing:border-box;borde
  ".warna button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:var(--ink);font-weight:500;cursor:pointer}"+
  ".warna button i{width:40px;height:40px;border-radius:50%;box-shadow:inset 0 2px 0 rgba(255,255,255,.3)}"+
  ".warna button[aria-pressed=true]{border-color:var(--primary);background:var(--primary-soft)}";
+/* menu tetap di samping kiri pada HP, tombol diperkecil */
+css+="@media(max-width:860px){"+
+"html body{font-size:15px;padding-left:8px;padding-right:8px}"+
+"html body .app{padding-left:76px}"+
+"html body .side{position:fixed;top:0;bottom:0;left:0;width:76px;margin:0;z-index:28;transform:none;visibility:visible;overflow-y:auto;background:var(--surface);border-radius:0;box-shadow:var(--el1);padding:calc(env(safe-area-inset-top,0px) + 8px) 4px calc(env(safe-area-inset-bottom,0px) + 8px)}"+
+"html body .side .brand,html body .side .side-foot,html body .burger,html body #scrim{display:none}"+
+"html body #menu{flex-direction:column;gap:4px;padding:0;overflow:visible}"+
+"html body #menu a{flex:none;flex-direction:column;justify-content:center;gap:3px;width:100%;min-height:0;padding:6px 2px;border-radius:12px;background:transparent;font-size:10.5px;line-height:1.2;text-align:center}"+
+"html body #menu a[aria-current=page]{background:var(--primary-soft)}"+
+"html body #menu a svg{width:30px;height:30px;padding:6px;border-radius:9px}"+
+"html body #menu a .nb{position:absolute;top:2px;right:6px}"+
+"html body .btn{min-height:38px;padding:6px 14px;font-size:13.5px}"+
+"html body .btn.sm{min-height:32px;padding:4px 10px;font-size:12.5px}"+
+"html body .tabs button{min-height:34px;padding:5px 12px;font-size:13.5px}"+
+"html body .head h1{font-size:22px}html body .card{padding:14px}html body .card h2{font-size:17px}"+
+"}";
 var st=document.createElement("style");st.textContent=css;document.head.appendChild(st);
 
 /* [warna muda, warna tua, gambar ikon] */
