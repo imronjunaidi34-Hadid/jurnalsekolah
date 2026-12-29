@@ -5,7 +5,7 @@
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <title>SMP Darul Fikar Al Latifi</title>
-<meta name="claude:search" content="Aplikasi manajemen sekolah untuk guru SMP Darul Fikar Al Latifi Poncokusumo. Isinya login guru dengan kata sandi, dashboard guru, paket ujian dengan token, jadwal ujian, absen guru sekali sehari dengan selfie, presensi mengajar mingguan, absen siswa (hadir, sakit, izin, alpa), jurnal pembelajaran dengan daftar nilai formatif, sumatif dan SAS, sarpras (pinjam barang, lapor kerusakan, booking lab komputer), lapor izin dan tugas, serta kelola materi. Tampilan hijau teduh, mirip portal sekolah atau LMS.">
+<meta name="claude:search" content="Aplikasi manajemen sekolah untuk guru SMP Darul Fikar Al Latifi Poncokusumo. Isinya login guru dengan kata sandi, dashboard guru, paket ujian dengan token, jadwal kegiatan, absen guru sekali sehari dengan selfie, presensi mengajar mingguan, absen siswa (hadir, sakit, izin, alpa), jurnal pembelajaran dengan daftar nilai formatif, sumatif dan SAS, sarpras (pinjam barang, lapor kerusakan, booking lab komputer), lapor izin dan tugas, serta kelola materi. Tampilan hijau teduh, mirip portal sekolah atau LMS.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <style>
@@ -153,6 +153,8 @@ input[type=file]{width:100%;font-size:13px}
 .tcol.tc-sel{background-color:var(--surface-2)}
 .blk{position:absolute;border:0;border-left:4px solid var(--primary);border-radius:8px;background:var(--primary-soft);color:var(--ink);text-align:left;padding:4px 6px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;gap:1px;min-width:0;box-shadow:0 1px 3px rgba(18,48,43,.15)}
 .blk.terj{border-left-color:var(--gold);background:var(--gold-soft)}
+.blk.acara{border-left-color:var(--bad);background:var(--bad-soft)}
+.blk .am{font-size:11px;line-height:1.25;overflow:hidden;overflow-wrap:anywhere}
 .blk .bt{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .blk b{font-family:var(--font-head);font-size:14px;line-height:1.15}
 .blk .bm{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -898,7 +900,7 @@ var ROUTES=[
  {id:"soal",label:"Bank soal",icon:"quest"},
  {id:"karya",label:"Karya siswa",icon:"art"},
  {id:"pengaturan",label:"Pengaturan",icon:"gear",hide:true},
- {id:"jadwal",label:"Jadwal ujian",icon:"calpen"},
+ {id:"jadwal",label:"Jadwal kegiatan",icon:"calpen"},
  {id:"sarpras",label:"Sarpras",icon:"box"},
  {id:"izin",label:"Lapor izin",icon:"send"},
  {id:"izinsemua",label:"Laporan izin guru",icon:"inbox",perm:"izinLihat"},
@@ -969,7 +971,7 @@ function vLive(){
       '<div><h3>'+esc(j.mapel)+'</h3>'+chips(j.kelas)+'</div>'+
       '<div class="st">'+jenisPill(j,"gold")+stat+'</div></div>';
   });
-  return '<section class="live" id="live" aria-label="Agenda ujian live">'+
+  return '<section class="live" id="live" aria-label="Agenda kegiatan live">'+
     '<div class="live-top"><span class="livetag"><i></i>Live schedule</span><span class="clock" id="clock">'+pad(d.getHours())+'.'+pad(d.getMinutes())+' WIB</span></div>'+
     '<h2>Agenda sekolah <em>terjadwal</em></h2><p class="live-sum">'+esc(sum)+'</p>'+
     (out||'<div class="live-empty">Belum ada agenda atau libur mendatang.</div>')+
@@ -1901,8 +1903,8 @@ function vJadwal(){
        '<div class="ses">'+jenisPill(j,"warn")+(can("ujian")?' <button class="btn ghost sm" data-del="'+j.id+'" type="button" aria-label="Hapus jadwal '+esc(j.mapel)+'">Hapus</button>':'')+'</div></div>';
     }).join("");
   }).join("");
-  return '<div class="head"><div><h1>Agenda ujian terjadwal</h1><p>Ujian, pekan P5, class meeting, dan hari libur mendatang, dikelompokkan per tanggal. Semuanya tampil di live Beranda.</p></div>'+(can("ujian")?'<button class="btn" id="newJadwal" type="button">'+ic("plus",18)+' Tambah jadwal</button>':'')+'</div>'+
-   '<section class="card">'+(body||'<div class="empty">Belum ada jadwal ujian mendatang.</div>')+'</section>';
+  return '<div class="head"><div><h1>Jadwal kegiatan</h1><p>Ujian, pekan P5, class meeting, dan hari libur mendatang, dikelompokkan per tanggal. Semuanya tampil di live Beranda. Jam mengajar yang bentrok otomatis ditiadakan di Presensi guru.</p></div>'+(can("ujian")?'<button class="btn" id="newJadwal" type="button">'+ic("plus",18)+' Tambah jadwal</button>':'')+'</div>'+
+   '<section class="card">'+(body||'<div class="empty">Belum ada jadwal kegiatan mendatang.</div>')+'</section>';
 }
 function bindJadwal(){
   var nj=document.getElementById("newJadwal");if(nj)nj.onclick=function(){
@@ -2022,7 +2024,7 @@ function bisaGanti(){return can("izinSetuju")||isPiket();}
 function guruPendek(n){return String(n||"").replace(/,.*$/,"");}
 /* jam mengajar guru yang izin pada tanggal itu (termasuk yang sudah dialihkan lewat izin ini) */
 function jamIzin(i){
-  var semua=S.presensi.filter(function(p){return p.tgl===i.tgl&&(p.guru===i.guru||p.ganti===i.id);}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
+  var semua=S.presensi.filter(function(p){return p.tgl===i.tgl&&(p.guru===i.guru||p.ganti===i.id)&&ajarAktif(p);}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
   var r=i.jam?jamRange(i.tgl,String(i.jam).trim()):null;
   if(r&&!r.err){var f=semua.filter(function(p){return p.ganti===i.id||(toMin(p.mulai)<toMin(r.selesai)&&toMin(p.selesai)>toMin(r.mulai));});if(f.length)return f;}
   return semua;
@@ -3379,19 +3381,23 @@ function vPresensi(){
   var d0=new Date(),today=iso(d0),nm=d0.getHours()*60+d0.getMinutes(),ws=weekStart(weekOff),days=[],i;
   for(i=1;i<=5;i++)days.push(iso(addDays(ws,i)));
   if(days.indexOf(selDay)<0)selDay=days.indexOf(today)>=0?today:days[0];
-  var ents=S.presensi.filter(function(p){return days.indexOf(p.tgl)>=0&&(presAll||p.guru===GURU.nama);});
+  var ents=S.presensi.filter(function(p){return days.indexOf(p.tgl)>=0&&(presAll||p.guru===GURU.nama)&&ajarAktif(p);});
+  var acara=S.jadwal.filter(function(j){return days.indexOf(j.tgl)>=0;});
   var minH=6,maxH=16;
+  acara.forEach(function(j){if(j.jenis!=="Libur"){minH=Math.min(minH,Math.floor(toMin(j.mulai)/60));maxH=Math.max(maxH,Math.ceil(toMin(j.selesai)/60));}});
   ents.forEach(function(p){minH=Math.min(minH,Math.floor(toMin(p.mulai)/60));maxH=Math.max(maxH,Math.ceil(toMin(p.selesai)/60));});
   var rows=maxH-minH,total=rows*HPX;
   var labels="";for(i=0;i<rows;i++)labels+='<span style="top:'+(i*HPX)+'px">'+pad(minH+i)+'.00</span>';
   var head='<div></div>'+days.map(function(d,k){return '<button type="button" data-day="'+d+'" class="'+(d===selDay?'sel ':'')+(d===today?'today':'')+'" aria-label="'+esc(fmtLong(d))+'"><span>'+HARI[k+1]+'</span><b>'+parseIso(d).getDate()+'</b></button>';}).join("");
   var lajur=1;
   var cols=days.map(function(d){
-    var list=ents.filter(function(p){return p.tgl===d;}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
+    var lib=liburPada(d);
+    var list=ents.filter(function(p){return p.tgl===d;}).concat(acara.filter(function(j){return j.tgl===d&&(!lib||j===lib);}).map(function(j){var l=j.jenis==="Libur";return {ev:j,mulai:l?pad(minH)+":00":j.mulai,selesai:l?pad(maxH)+":00":j.selesai};})).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
     var ends=[],placed=list.map(function(p){var a=toMin(p.mulai),k=0;while(ends[k]!==undefined&&ends[k]>a)k++;ends[k]=toMin(p.selesai);return {p:p,l:k};});
     var n=Math.max(1,ends.length);lajur=Math.max(lajur,n);
     var blocks=placed.map(function(x){
       var p=x.p,top=(toMin(p.mulai)-minH*60)/60*HPX,h=Math.max((toMin(p.selesai)-toMin(p.mulai))/60*HPX,64);
+      if(p.ev){var j=p.ev,l=j.jenis==="Libur";return '<button type="button" class="blk acara'+(l?' libur':'')+'" data-day="'+d+'" style="top:'+top+'px;height:'+(h-2)+'px;left:calc('+(x.l*100/n)+'% + 2px);width:calc('+(100/n)+'% - 4px)" aria-label="'+esc(j.jenis+' '+j.mapel)+'"><span class="bt">'+(l?'Seharian':esc(j.mulai+'–'+j.selesai))+'</span><b>'+esc(j.jenis)+'</b><span class="am">'+esc(j.mapel)+'</span></button>';}
       var terj=pStat(p)!=="Hadir";
       return '<button type="button" class="blk k'+(Math.max(0,KELAS.indexOf(p.kelas))%6)+(terj?' terj':'')+'" data-day="'+d+'" style="top:'+top+'px;height:'+(h-2)+'px;left:calc('+(x.l*100/n)+'% + 2px);width:calc('+(100/n)+'% - 4px)" aria-label="'+esc(p.kelas+' '+p.mapel+' '+p.mulai+' '+pStat(p))+'">'+
         '<span class="bt">'+esc(p.mulai)+'–'+esc(p.selesai)+'</span><b>'+esc(p.kelas)+'</b><span class="bm">'+esc(p.mapel)+'</span><span class="bs">'+(terj?pStat(p):'✓ Hadir')+'</span></button>';
@@ -3401,6 +3407,8 @@ function vPresensi(){
   }).join("");
   var label=weekOff===0?"Minggu ini":weekOff===1?"Minggu depan":weekOff===-1?"Minggu lalu":(weekOff>0?weekOff+" minggu lagi":(-weekOff)+" minggu lalu");
   var dayList=ents.filter(function(p){return p.tgl===selDay;}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
+  var kgt=acara.filter(function(j){return j.tgl===selDay;}).sort(function(a,b){return a.mulai.localeCompare(b.mulai);});
+  var kgtHtml=kgt.map(function(j){var l=j.jenis==="Libur";return '<div class="slot"><div class="tm">'+(l?'<b>Libur</b><span>seharian</span>':'<b>'+esc(j.mulai)+'</b><span>'+esc(j.selesai)+'</span>')+'</div><div><h3>'+esc(j.mapel)+'</h3><span class="sub">'+(l?'Tidak ada jam mengajar':'Jam mengajar yang bentrok ditiadakan'+(j.kelas&&j.kelas.length?' · Kelas '+esc(j.kelas.join(", ")):''))+'</span></div><div class="ses">'+jenisPill(j,"warn")+'</div></div>';}).join("");
   var listHtml=dayList.map(function(p){
     var st=pStat(p),ok=st==="Hadir",mine=p.guru===GURU.nama;
     return '<div class="slot"><div class="tm"><b>'+esc(p.mulai)+'</b><span>'+esc(p.selesai)+'</span></div>'+
@@ -3419,7 +3427,7 @@ function vPresensi(){
     '<div class="cal"><div class="cal-in" style="min-width:'+(52+5*Math.max(118,lajur*72))+'px"><div class="dh">'+head+'</div><div class="tg"><div class="tl" style="height:'+total+'px">'+labels+'</div>'+cols+'</div></div></div>'+
     '</section>'+
     '<section class="card"><h2>Jam mengajar · '+esc(fmtLong(selDay))+(selDay===today?' · hari ini':'')+'</h2>'+
-    (dayList.length?'<p class="sub" style="margin:0 0 6px">'+dayList.filter(function(p){return pStat(p)==="Hadir";}).length+' dari '+dayList.length+' jam mengajar sudah hadir. Absen selfie membuat status Terjadwal, mengisi jurnal membuatnya Hadir.</p>':'')+(listHtml||'<div class="empty">Belum ada presensi mengajar pada tanggal ini.</div>')+'</section>';
+    (dayList.length?'<p class="sub" style="margin:0 0 6px">'+dayList.filter(function(p){return pStat(p)==="Hadir";}).length+' dari '+dayList.length+' jam mengajar sudah hadir. Absen selfie membuat status Terjadwal, mengisi jurnal membuatnya Hadir.</p>':'')+kgtHtml+(listHtml||(kgtHtml?'':'<div class="empty">Belum ada presensi mengajar pada tanggal ini.</div>'))+'</section>';
 }
 function bindPresensi(){
   bindPiket();
@@ -3450,6 +3458,17 @@ function bindPresensi(){
     S.presensi=S.presensi.filter(function(x){return x.id!==b.dataset.pd;});save();render();toast("Presensi dihapus");};});
 }
 function absenOf(nama,tgl){return (S.absenGuru||[]).find(function(a){return a.tgl===tgl&&a.nama===nama;});}
+/* jam mengajar yang tertimpa jadwal kegiatan (libur = seharian). Data tidak dihapus, jadi muncul lagi kalau kegiatannya dibatalkan. */
+function liburPada(tgl){return S.jadwal.find(function(j){return j.tgl===tgl&&j.jenis==="Libur";});}
+function acaraTabrak(tgl,kelas,mulai,selesai){
+  return S.jadwal.find(function(j){
+    if(j.tgl!==tgl)return false;
+    if(j.jenis==="Libur")return true;
+    if(j.kelas&&j.kelas.length&&j.kelas.indexOf(kelas)<0)return false;
+    return toMin(mulai)<toMin(j.selesai)&&toMin(selesai)>toMin(j.mulai);
+  });
+}
+function ajarAktif(p){return p.status==="Hadir"||!acaraTabrak(p.tgl,p.kelas,p.mulai,p.selesai);}
 function pStat(p){return p.status==="Hadir"?"Hadir":absenOf(p.guru,p.tgl)?"Terjadwal":"";}
 
 function openRiwayat(){
@@ -3597,6 +3616,7 @@ function openPresForm(){
     if(!re.test(m)||!re.test(s))return err.textContent="Tulis jam dengan format 07:30.";
     if(m.length<5)m="0"+m;if(s.length<5)s="0"+s;
     if(toMin(s)<=toMin(m))return err.textContent="Jam selesai harus setelah jam mulai.";
+    var kg=acaraTabrak(t,g("pKelas"),m,s);if(kg){document.getElementById("pErr").textContent="Bentrok dengan jadwal kegiatan: "+kg.mapel+".";return;}
     S.presensi.push({id:uid(),tgl:t,guru:GURU.nama,kelas:g("pKelas"),mapel:g("pMapel"),mulai:m,selesai:s,status:"Terjadwal"});
     var wt=addDays(parseIso(t),-parseIso(t).getDay());
     weekOff=Math.round((wt-weekStart(0))/(7*86400000));selDay=t;
@@ -3650,7 +3670,7 @@ function notifItems(){
     if(i.guru===me&&i.status&&i.status!=="Menunggu")out.push({k:"izs:"+i.id+":"+i.status,r:"izin",t:"Izin Anda "+String(i.status).toLowerCase(),d:(i.mapel||"")+" · "+fmtShort(i.tgl)+(i.oleh?" · oleh "+i.oleh:"")});
   });
   (S.presensi||[]).forEach(function(p){
-    if(p.asli&&p.guru===me&&p.tgl>=today)out.push({k:"ganti:"+p.id+":"+p.ganti+":"+me,r:"presensi",t:"Anda menggantikan "+guruPendek(p.asli),d:"Kelas "+p.kelas+" · "+fmtShort(p.tgl)+" "+p.mulai});
+    if(p.asli&&p.guru===me&&p.tgl>=today&&ajarAktif(p))out.push({k:"ganti:"+p.id+":"+p.ganti+":"+me,r:"presensi",t:"Anda menggantikan "+guruPendek(p.asli),d:"Kelas "+p.kelas+" · "+fmtShort(p.tgl)+" "+p.mulai});
   });
   (S.karya||[]).forEach(function(k){
     var t=S.tugas.find(function(x){return x.id===k.tugasId;});
@@ -3809,8 +3829,9 @@ function themeSet(v){
 (function(){try{var t=localStorage.getItem("esmo-theme");if(t)document.documentElement.setAttribute("data-theme",t);}catch(e){}})();
 /* ringkasan tugas guru hari ini, tampil di panel profil */
 function hariIni(){
-  var tgl=iso(new Date());
-  var ajar=S.presensi.filter(function(p){return p.tgl===tgl&&p.guru===GURU.nama;}).sort(function(a,b){return String(a.mulai).localeCompare(String(b.mulai));});
+  var kini=new Date(),tgl=iso(kini);
+  if(kini.getDay()===0||kini.getDay()===6||liburPada(tgl))return "";
+  var ajar=S.presensi.filter(function(p){return p.tgl===tgl&&p.guru===GURU.nama&&ajarAktif(p);}).sort(function(a,b){return String(a.mulai).localeCompare(String(b.mulai));});
   var sisa=0;(S.ujian||[]).forEach(function(u){if(u.oleh!==GURU.nama)return;hasilOf(u).forEach(function(h){if(h.akhir==null&&idxUraian(u,h).length)sisa++;});});
   var baris=function(href,judul,ket,beres,tanda){var isi='<span><b>'+judul+'</b><small>'+ket+'</small></span><em>'+(beres?'Selesai':tanda)+'</em>';return beres?'<div class="hi ok">'+isi+'</div>':'<a class="hi" href="'+href+'">'+isi+'</a>';};
   var selfie=!!absenOf(GURU.nama,tgl);
