@@ -7,7 +7,7 @@
 <title>SMP Darul Fikar Al Latifi</title>
 <meta name="claude:search" content="Aplikasi manajemen sekolah untuk guru SMP Darul Fikar Al Latifi Poncokusumo. Isinya login guru dengan kata sandi, dashboard guru, paket ujian dengan token, jadwal ujian, absen guru sekali sehari dengan selfie, presensi mengajar mingguan, absen siswa (hadir, sakit, izin, alpa), jurnal pembelajaran dengan daftar nilai formatif, sumatif dan SAS, sarpras (pinjam barang, lapor kerusakan, booking lab komputer), lapor izin dan tugas, serta kelola materi. Tampilan hijau teduh, mirip portal sekolah atau LMS.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
 <style>
 /* Layout: sidebar kiri di layar lebar, bilah menu bergulir di ponsel. Konten berupa kartu putih di atas latar hijau pucat. */
 :root{
@@ -15,8 +15,8 @@
   --line:#d5e3de; --primary:#0e6b58; --primary-ink:#ffffff; --primary-soft:#d6efe7;
   --gold:#b7791f; --gold-soft:#fbefd2; --ok:#17794a; --ok-soft:#d9f2e3; --bad:#c0362c; --bad-soft:#fbe0dd;
   --shadow:0 1px 2px rgba(18,48,43,.06),0 8px 24px rgba(18,48,43,.07);
-  --font-head:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
-  --font-body:"Plus Jakarta Sans","Segoe UI",system-ui,sans-serif;
+  --font-head:Roboto,"Segoe UI",system-ui,sans-serif;
+  --font-body:Roboto,"Segoe UI",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0c1a17; --surface:#12261f; --surface-2:#173028; --ink:#e4f1ed; --muted:#93b0a7;
@@ -326,6 +326,65 @@ nav.menu a .nb{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-
 }
 @media (min-width:861px){.topbar{padding-bottom:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ================= Material Design 3 ================= */
+:root{--ease:cubic-bezier(.2,0,0,1);
+  --el1:0 1px 2px rgba(0,0,0,.14),0 1px 3px 1px rgba(0,0,0,.08);
+  --el2:0 1px 2px rgba(0,0,0,.16),0 2px 6px 2px rgba(0,0,0,.10);
+  --el3:0 4px 8px 3px rgba(0,0,0,.12),0 1px 3px rgba(0,0,0,.18);--shadow:var(--el1)}
+body{font-size:14.5px;-webkit-tap-highlight-color:transparent;overflow-anchor:auto}
+h1,h2,h3{letter-spacing:0;font-weight:500}
+.head h1{font-weight:400;font-size:clamp(24px,4vw,32px)}
+.card{border-radius:12px;padding:16px;box-shadow:var(--el1)}
+.card h2{font-size:18px;font-weight:500}
+.stat,.inv,.tile{border-radius:12px;box-shadow:var(--el1)}
+.stat b,.big{font-weight:500}
+/* tombol */
+.btn{position:relative;overflow:hidden;min-height:40px;padding:8px 24px;font-weight:500;letter-spacing:.1px;transition:box-shadow .2s var(--ease),background-color .2s var(--ease),filter .2s}
+.btn:hover{box-shadow:var(--el1);filter:none}
+.btn:not(.ghost):not(.danger):hover{filter:brightness(1.07)}
+.btn:active{transform:none;box-shadow:none}
+.btn.ghost{border:1px solid var(--line);color:var(--primary)}
+.btn.ghost:hover{box-shadow:none;background:color-mix(in srgb,var(--primary) 8%,transparent)}
+.btn.sm{min-height:32px;padding:6px 16px}
+@media (max-width:860px){.btn{min-height:44px}.btn.sm{min-height:38px}}
+/* kolom isian */
+.field label,.lbl{text-transform:none;letter-spacing:.1px;font-weight:500;font-size:12.5px}
+input[type=text],input[type=date],input[type=time],input[type=number],input[type=password],select,textarea{border:1px solid color-mix(in srgb,var(--muted) 55%,transparent);border-radius:8px;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
+.field input:hover,.field select:hover,.field textarea:hover{border-color:var(--ink)}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary);outline:none}
+.field:focus-within>label{color:var(--primary)}
+.nt .g{border:0}
+/* navigasi, tab, chip */
+nav.menu a{border-radius:999px;font-weight:500;overflow:hidden;transition:background-color .2s var(--ease)}
+nav.menu a[aria-current="page"]{background:var(--primary-soft);color:var(--ink)}
+nav.menu a[aria-current="page"] svg{color:var(--primary)}
+.tabs button,.chips label{border-width:1px;border-radius:8px;font-weight:500}
+.tabs button{position:relative;overflow:hidden}
+.tabs button[aria-selected="true"]{background:var(--primary-soft);border-color:transparent;color:var(--ink)}
+.pill{border-radius:8px;font-weight:500}
+.bell,.mechip{border-width:1px}
+/* tabel */
+th{text-transform:none;letter-spacing:.1px;font-weight:500;font-size:12.5px}
+tbody tr{transition:background-color .15s}
+tbody tr:hover td{background:color-mix(in srgb,var(--primary) 6%,var(--surface))}
+/* dialog dan snackbar */
+.overlay{background:rgba(0,0,0,.4)}
+.overlay .card{border-radius:28px;padding:24px;box-shadow:var(--el3)}
+.overlay h2{font-size:22px;font-weight:400}
+.overlay.masuk{animation:pudar .2s var(--ease)}
+.overlay.masuk .card{animation:dialog .25s var(--ease)}
+@keyframes pudar{from{opacity:0}}
+@keyframes dialog{from{opacity:0;transform:translateY(24px)}}
+@media (max-width:860px){.overlay .card{border-radius:28px 28px 0 0}}
+.toast{border-radius:4px;font-weight:400;padding:14px 16px;box-shadow:var(--el3);animation:snack .2s var(--ease)}
+@keyframes snack{from{opacity:0;translate:0 12px}}
+/* transisi halaman: hanya saat pindah menu */
+.route-in>*{animation:masuk .2s var(--ease) both}
+@keyframes masuk{from{opacity:0}}
+/* efek riak */
+.riak{position:absolute;border-radius:50%;background:currentColor;opacity:.18;transform:scale(0);pointer-events:none;animation:riak .5s var(--ease) forwards}
+@keyframes riak{to{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.riak{display:none}}
 </style>
 
 </head><body>
@@ -724,7 +783,8 @@ var ROUTES=[
 ];
 function renderMenu(cur){
   var nc=notifCounts();
-  $menu.innerHTML=ROUTES.filter(function(r){return !r.hide&&(!r.perm||can(r.perm));}).map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span>'+(nc[r.id]?'<i class="nb" aria-label="'+nc[r.id]+' baru">'+nc[r.id]+'</i>':'')+'</a>';}).join("");
+  var menuLama=$menu._h,menuBaru=ROUTES.filter(function(r){return !r.hide&&(!r.perm||can(r.perm));}).map(function(r){if(r.ext)return '<a href="'+r.ext+'" target="_blank" rel="noopener">'+ic(r.icon,18)+'<span>'+r.label+' ↗</span></a>';return '<a href="#'+r.id+'"'+(r.id===cur?' aria-current="page"':'')+'>'+ic(r.icon,18)+'<span>'+r.label+'</span>'+(nc[r.id]?'<i class="nb" aria-label="'+nc[r.id]+' baru">'+nc[r.id]+'</i>':'')+'</a>';}).join("");
+  if(menuBaru!==menuLama){var gx=$menu.scrollLeft;$menu.innerHTML=menuBaru;$menu._h=menuBaru;$menu.scrollLeft=gx;}
   var ac=$menu.querySelector('[aria-current]');if(ac&&ac.scrollIntoView&&window.innerWidth<=860){try{ac.scrollIntoView({inline:"center",block:"nearest"});}catch(e){}}
 }
 document.getElementById("sideUser").textContent=GURU.nama+" · Guru";
@@ -1536,7 +1596,14 @@ function bindUjian(){
 }
 function optList(arr,sel){return arr.map(function(x){return '<option'+(x===sel?' selected':'')+'>'+esc(x)+'</option>';}).join("");}
 function kelasChecks(name){return '<div class="chips">'+KELAS.map(function(k){return '<label><input type="checkbox" name="'+name+'" value="'+k+'"> '+k+'</label>';}).join("")+'</div>';}
-function openModal(html){$modal.innerHTML='<div class="card" role="dialog" aria-modal="true">'+html+'</div>';$modal.hidden=false;var f=$modal.querySelector("input,select");if(f)f.focus();}
+function openModal(html){$modal.classList.toggle("masuk",$modal.hidden);var jdl=(html.match(/<h2>(.*?)<\/h2>/)||[])[1],lamaT=!$modal.hidden&&jdl===$modal._j?(($modal.firstChild&&$modal.firstChild.scrollTop)||0):0;$modal._j=jdl;$modal.innerHTML='<div class="card" role="dialog" aria-modal="true">'+html+'</div>';$modal.hidden=false;var f=$modal.querySelector("input,select");if(f&&!lamaT)f.focus();if(lamaT)$modal.firstChild.scrollTop=lamaT;}
+/* riak Material saat tombol disentuh */
+document.addEventListener("pointerdown",function(e){
+  var t=e.target.closest&&e.target.closest(".btn,nav.menu a,.tabs button");if(!t||t.disabled)return;
+  var r=t.getBoundingClientRect(),d=2*Math.max(r.width,r.height),k=document.createElement("span");
+  k.className="riak";k.style.cssText="width:"+d+"px;height:"+d+"px;left:"+(e.clientX-r.left-d/2)+"px;top:"+(e.clientY-r.top-d/2)+"px";
+  t.appendChild(k);setTimeout(function(){k.remove();},520);
+},{passive:true});
 function closeModal(){$modal.hidden=true;$modal.innerHTML="";}
 $modal.addEventListener("click",function(e){if(e.target===$modal)closeModal();});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!$modal.hidden)closeModal();});
@@ -3280,7 +3347,16 @@ function openPresForm(){
 function bindBeranda(){var b=document.getElementById("absenBtn");if(b)b.onclick=function(){openSelfie();};bindJp();}
 var VIEWS={beranda:[vBeranda,bindBeranda],presensi:[vPresensi,bindPresensi],absen:[vAbsen,bindAbsen],nilai:[vNilai,bindNilai],guru:[vGuru,bindGuru],ujian:[vUjian,bindUjian],soal:[vSoal,bindSoal],karya:[vKarya,bindKarya],pengaturan:[vPengaturan,bindPengaturan],jadwal:[vJadwal,bindJadwal],sarpras:[vSarpras,bindSarpras],izin:[vIzin,bindIzin],izinsemua:[vIzinSemua,bindIzinSemua],materi:[vMateri,bindMateri],admin:[vAdmin,bindAdmin],ekstra:[vEkskul,bindEkskul],tugas:[vTugas,bindTugas]};
 function cur(){var h=(location.hash||"").slice(1);if(h==="hasil")h="ujian";return VIEWS[h]?h:"beranda";}
-var lastRoute="";
+var lastRoute="",htmlAkhir="",dariSync=false,routeT=null;
+/* simpan posisi geser (kalender, tabel, daftar) dan bagian yang terbuka supaya tidak loncat saat digambar ulang */
+function ingatPosisi(){
+  var q=".cal,.tw,.rows,[style*=overflow]",geser=[].map.call($view.querySelectorAll(q),function(e){return [e.scrollLeft,e.scrollTop];}),buka=[].map.call($view.querySelectorAll("details"),function(d){return d.open;}),y=window.scrollY;
+  return function(){
+    [].forEach.call($view.querySelectorAll(q),function(e,i){if(geser[i]){e.scrollLeft=geser[i][0];e.scrollTop=geser[i][1];}});
+    [].forEach.call($view.querySelectorAll("details"),function(d,i){if(buka[i])d.open=true;});
+    if(window.scrollY!==y)window.scrollTo(0,y);
+  };
+}
 function render(keepFocus){
   try{applyBrand();}catch(e){}
   sortSiswa();
@@ -3288,7 +3364,17 @@ function render(keepFocus){
   if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();}
   if(locked)return;
   if((dbMode==="ready"||(!SB_ON&&dbMode==="off"))&&isiJadwal())save();
-  var r=cur();if(r!==lastRoute){lastRoute=r;$view.classList.remove("route-in");void $view.offsetWidth;$view.classList.add("route-in");}notifCheck(r);renderMenu(r);formDirty=false;$view.innerHTML=bannerHtml()+VIEWS[r][0]();bindBanner();VIEWS[r][1]();
+  var r=cur(),pindah=r!==lastRoute;
+  notifCheck(r);renderMenu(r);
+  var html=bannerHtml()+VIEWS[r][0]();
+  /* data dari server tidak mengubah tampilan: biarkan layar apa adanya */
+  if(dariSync&&!pindah&&html===htmlAkhir)return;
+  lastRoute=r;htmlAkhir=html;formDirty=false;
+  var pulih=pindah?null:ingatPosisi();
+  clearTimeout(routeT);$view.classList.remove("route-in");
+  if(pindah){void $view.offsetWidth;$view.classList.add("route-in");routeT=setTimeout(function(){$view.classList.remove("route-in");},300);}
+  $view.innerHTML=html;bindBanner();VIEWS[r][1]();
+  if(pulih)pulih();
 }
 
 /* ---------- Notifikasi & akun ---------- */
@@ -3701,7 +3787,7 @@ function paint(){
   if(locked){fillLogin();return;}
   if(paintWait)return;
   if(editingNow()){notifCheck(cur());paintWait=true;setTimeout(function(){paintWait=false;paint();},1500);return;}
-  render();
+  dariSync=true;try{render();}finally{dariSync=false;}
 }
 function bannerHtml(){
   var msg="",btns="";
