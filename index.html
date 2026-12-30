@@ -1040,7 +1040,7 @@ function openUmum(){
   openModal('<h2>Tulis pengumuman</h2><form class="form" id="fum" novalidate>'+
     '<div class="field"><label for="umJ">Judul</label><input type="text" id="umJ" maxlength="80" placeholder="Contoh: Rapat wali kelas"></div>'+
     '<div class="field"><label for="umI">Isi pengumuman</label><textarea id="umI" rows="5"></textarea></div>'+
-    '<div class="field"><label for="umS">Tampil sampai tanggal</label><input type="date" id="umS" min="'+iso(new Date())+'"><span class="sub">Kosongkan jika tampil terus sampai dihapus.</span></div>'+
+    '<div class="field"><label for="umS">Tampil sampai tanggal</label><input type="date" id="umS" min="'+iso(new Date())+'"><span class="sub">Jika dikosongkan, pengumuman terhapus otomatis setelah 7 hari.</span></div>'+
     '<p class="err" id="umErr"></p><div class="tools"><button class="btn" type="submit">Umumkan</button><button class="btn ghost" type="button" id="umX">Batal</button></div></form>');
   var g=function(i){return document.getElementById(i);};
   g("umX").onclick=closeModal;
@@ -1470,6 +1470,21 @@ function hapusBerkas(paths){
   if(!paths.length)return Promise.resolve(true);
   if(!SB_ON)return Promise.resolve(false);
   return SB.storage.from("karya").remove(paths).then(function(r){return !r.error;},function(){return false;});
+}
+/* hapus otomatis supaya data tidak menumpuk. Dijalankan setelah data termuat. */
+function bersihHarian(){
+  var kini=new Date(),today=iso(kini),batas=iso(addDays(kini,-7)),ubah=false;
+  /* 1. foto selfie hari-hari sebelumnya; catatan hadir dan jamnya tetap ada */
+  (S.absenGuru||[]).forEach(function(a){if(a.foto&&a.tgl<today){a.foto="";ubah=true;}});
+  /* 2. pengumuman yang lewat tanggal tampil, atau berumur 7 hari bila tanpa tanggal */
+  var buang={};(S.umum||[]).forEach(function(u){if(u.sampai?u.sampai<today:String(u.waktu).slice(0,10)<batas)buang[u.id]=1;});
+  if(Object.keys(buang).length){S.umum=S.umum.filter(function(u){return !buang[u.id];});S.dibaca=(S.dibaca||[]).filter(function(d){return !buang[d.u];});ubah=true;}
+  /* 3. jadwal kegiatan yang sudah lewat. Jam mengajar yang dulu ditiadakan ikut dibuang agar tidak muncul lagi di rekap */
+  if((S.jadwal||[]).some(function(j){return j.tgl<today;})){
+    S.presensi=S.presensi.filter(function(p){return p.tgl>=today||ajarAktif(p);});
+    S.jadwal=S.jadwal.filter(function(j){return j.tgl>=today;});ubah=true;
+  }
+  return ubah;
 }
 function bersihLama(){
   var ps=[];(S.karya||[]).forEach(function(k){(k.lama||[]).forEach(function(p){ps.push(p);});});
@@ -3770,7 +3785,7 @@ function render(keepFocus){
   if(GURU.id&&myRole()!=="admin"&&GURU.mapel&&GURU.mapel.length&&GURU.mapel.indexOf(nilMapel)<0)nilMapel=GURU.mapel[0];
   if(!locked&&dbMode!=="loading"&&piketAuto()){save();applyMe();}
   if(locked)return;
-  if((dbMode==="ready"||(!SB_ON&&dbMode==="off"))&&isiJadwal())save();
+  if(dbMode==="ready"||(!SB_ON&&dbMode==="off")){var bh=bersihHarian(),ij=isiJadwal();if(bh||ij)save();}
   var r=cur(),pindah=r!==lastRoute;
   autoCache={};
   notifCheck(r);renderMenu(r);
@@ -3846,12 +3861,22 @@ function pushSubscribe(){
     key=r.data.key;
     return navigator.serviceWorker.register("push-sw.js",{scope:"./push/"});
   }).then(swActive).then(function(rg){reg=rg;return rg.pushManager.getSubscription();}).then(function(sub){
+    /* langganan lama yang dibuat dengan kunci server berbeda ditolak (403): buang lalu daftar ulang */
+    if(sub&&!kunciSama(sub,u8(key)))return sub.unsubscribe().then(function(){return null;});
+    return sub;
+  }).then(function(sub){
     return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
   }).then(function(sub){
     return SB.functions.invoke("push",{body:{action:"subscribe",sub:sub.toJSON(),guru:GURU.nama,izin_lihat:!!can("izinLihat"),admin:!!can("ujian"),mute:mutedTipe()}});
   }).then(function(r){
     if(r.error)throw r.error;if(r.data&&r.data.error)throw new Error(r.data.error);pushOn=true;
   });
+}
+function kunciSama(sub,kunci){
+  var k=sub.options&&sub.options.applicationServerKey;if(!k)return true;
+  k=new Uint8Array(k);if(k.length!==kunci.length)return false;
+  for(var i=0;i<k.length;i++)if(k[i]!==kunci[i])return false;
+  return true;
 }
 function pushDiag(say){
   var L=[],add=function(ok,t){L.push((ok?"✓ ":"✗ ")+t);say(L.join("\n"));};
