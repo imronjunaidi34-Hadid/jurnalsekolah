@@ -1843,6 +1843,28 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")laci(false);
   document.addEventListener("touchstart",function(e){var t=e.touches[0];x=t.clientX;y=t.clientY;},{passive:true});
   document.addEventListener("touchend",function(e){if(x===null||!document.body.classList.contains("laci"))return;var t=e.changedTouches[0];if(x-t.clientX>60&&Math.abs(t.clientY-y)<60)laci(false);x=null;},{passive:true});
 })();
+/* tombol Kembali HP: tutup jendela/menu dulu, lalu ke Beranda, lalu minta tekan sekali lagi untuk keluar.
+   Riwayat browser berisi dua entri: "dasar" dan "jaga". Tombol Kembali membawa dari jaga ke dasar. */
+(function(){
+  if(!(window.matchMedia&&matchMedia("(pointer:coarse)").matches))return;
+  var posisi="dasar";
+  if(history.state&&history.state.jaga)posisi="jaga";else history.replaceState({dasar:1},"");
+  function jaga(){if(posisi==="jaga"||locked)return;posisi="jaga";history.pushState({jaga:1},"","#"+(lastRoute||cur()));}
+  document.addEventListener("click",function(){jaga();},true);
+  window.addEventListener("hashchange",function(){if(history.state===null)history.replaceState(posisi==="jaga"?{jaga:1}:{dasar:1},"");});
+  window.addEventListener("popstate",function(e){
+    if(!e.state)return;
+    if(e.state.jaga){posisi="jaga";return;}
+    posisi="dasar";
+    if(locked)return;
+    if(!$modal.hidden){closeModal();jaga();return;}
+    if(document.body.classList.contains("laci")){laci(false);jaga();return;}
+    if(lastRoute&&lastRoute!=="beranda"){jaga();location.replace("#beranda");return;}
+    if(location.hash&&location.hash!=="#beranda")location.replace("#beranda");
+    toast("Tekan sekali lagi untuk keluar");
+    setTimeout(jaga,2400);
+  });
+})();
 ["gesturestart","gesturechange"].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault();},{passive:false});});
 function animTutup(){
   if($modal.hidden||!$modal.firstChild)return;
