@@ -237,9 +237,11 @@ td,th{font-variant-numeric:tabular-nums}
 .overlay .card{width:100%;max-width:560px;max-height:calc(100% - 8px);overflow-y:auto}
 .overlay.layar{padding:0;background:var(--surface);overflow:hidden}
 .overlay.layar .card{width:100%;max-width:720px;height:100%;max-height:100%;border-radius:0;box-shadow:none;border:0;padding-bottom:0;overscroll-behavior:contain}
+.layar textarea{width:100%;box-sizing:border-box;font-size:17px;min-height:130px}
 .layar input[type=number]{width:100%;box-sizing:border-box;font-size:20px;font-weight:700;padding:14px;min-height:54px}
 .layar .lengket{position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 0 calc(12px + env(safe-area-inset-bottom,0px));display:grid;gap:8px}
 .layar .lengket p{margin:0}
+#fsl .lengket{position:static;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 .penuh{position:fixed;inset:0;z-index:45;background:var(--surface);color:var(--ink);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) max(14px,calc(50% - 360px)) env(safe-area-inset-bottom,0px)}
 .penuh>.atas{display:grid;gap:8px;padding:12px 0 8px;border-bottom:1px solid var(--line)}
 .penuh>.atas input{width:100%;box-sizing:border-box;padding:12px 14px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:12px}
@@ -1815,7 +1817,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape")laci(false);
   window.addEventListener("popstate",function(e){
     /* layar penuh (koreksi / pilih soal): tombol kembali hanya menutup layar itu, tidak pindah menu */
     if(!locked&&!(e.state&&e.state.lapis)){
-      var kx=$modal.classList.contains("layar")&&document.getElementById("kuX");
+      var kx=$modal.classList.contains("layar")&&(document.getElementById("kuX")||document.getElementById("sBatal"));
       if(tutupPenuh()||kx){
         if(e.state&&e.state.jaga)posisi="jaga";else{posisi="dasar";jaga();}
         if(kx)kx.click();
@@ -2636,8 +2638,11 @@ function soalText(ids){
     if(x.tipe==="PG")t+=(x.opts||[]).map(function(o,j){return "   "+String.fromCharCode(65+j)+". "+o;}).join("\n")+"\n   Kunci: "+x.ans+"\n";else t+="   Kunci: "+x.ans+"\n";
     return t;}).join("\n");
 }
-function openSoalForm(x){
-  var isNew=!x;x=x||{mapel:mapelOpts()[0],kelas:KELAS[0],tipe:"PG",tingkat:"Sedang",topik:"",q:"",opts:["","","",""],ans:"A",exp:""};
+/* draf soal: sama seperti draf koreksi, disimpan di HP ini sampai soal disimpan */
+function drafSoal(){try{return JSON.parse(localStorage.getItem("esmo-draf-soal"))||{};}catch(e){return {};}}
+function simpanDrafSoal(id,isi){var d=drafSoal();if(isi)d[id]=isi;else delete d[id];try{localStorage.setItem("esmo-draf-soal",JSON.stringify(d));}catch(e){}}
+function openSoalForm(x,awal){
+  var isNew=!x,kunci=isNew?"baru":x.id,asli=x;x=x||Object.assign({mapel:mapelOpts()[0],kelas:KELAS[0],tipe:"PG",tingkat:"Sedang",topik:"",q:"",opts:["","","",""],ans:"A",exp:""},awal||{});
   openModal('<h2>'+(isNew?'Soal baru':'Ubah soal')+'</h2><form class="form" id="fsl" novalidate>'+
    '<div class="grid2"><div class="field"><label for="sM">Mata pelajaran</label><select id="sM">'+optList(mapelOpts(x.mapel),x.mapel)+'</select></div>'+
    '<div class="field"><label for="sK">Kelas</label><select id="sK">'+optList(KELAS,x.kelas)+'</select></div>'+
@@ -2649,12 +2654,20 @@ function openSoalForm(x){
    '<div class="field"><label for="sA">Kunci</label><select id="sA">'+optList(["A","B","C","D"],x.tipe==="PG"?x.ans:"A")+'</select></div></div>'+
    '<div class="field" id="sEs"><label for="sKey">Kunci jawaban</label><input type="text" id="sKey" value="'+esc(x.tipe==="Essay"?x.ans:"")+'"></div>'+
    '<div class="field"><label for="sX">Pembahasan (opsional)</label><input type="text" id="sX" value="'+esc(x.exp||"")+'"></div>'+
-   '<p class="err" id="sErr"></p><div class="tools"><button class="btn" type="submit">Simpan soal</button><button class="btn ghost" type="button" id="sBatal">Batal</button></div></form>');
+   '<div class="lengket"><p class="sub" id="sDraf"></p><p class="err" id="sErr"></p><div class="tools"><button class="btn" type="submit">Simpan soal</button>'+(isNew?'<button class="btn ghost" type="submit" id="sLagi">Simpan &amp; ketik berikutnya</button>':'')+'<button class="btn ghost" type="button" id="sBatal">Kembali</button><button class="btn ghost" type="button" id="sHapus" hidden>Hapus draf</button></div></div></form>');
+  $modal.classList.add("layar");lapisKembali();$modal.firstChild.scrollTop=0;
   var g=function(i){return document.getElementById(i);};
   function tog(){var pg=g("sT").value==="PG";g("sPg").hidden=!pg;g("sEs").hidden=pg;}
+  var draf=drafSoal()[kunci],kolom=function(){return [].slice.call(g("fsl").querySelectorAll("input,select,textarea"));};
+  if(draf){kolom().forEach(function(k){if(draf[k.id]!=null)k.value=draf[k.id];});g("sDraf").textContent="Draf dipulihkan, belum disimpan.";g("sHapus").hidden=false;}
   tog();g("sT").onchange=tog;g("sBatal").onclick=closeModal;
+  g("fsl").oninput=function(){
+    var isi={};kolom().forEach(function(k){isi[k.id]=k.value;});simpanDrafSoal(kunci,isi);
+    g("sDraf").textContent="Ketikan tersimpan sebagai draf di HP ini.";g("sHapus").hidden=false;
+  };
+  g("sHapus").onclick=function(){simpanDrafSoal(kunci,null);openSoalForm(asli,awal);};
   g("fsl").onsubmit=function(e){
-    e.preventDefault();
+    e.preventDefault();var lagi=e.submitter&&e.submitter.id==="sLagi";
     var pg=g("sT").value==="PG",q=g("sQ").value.trim();
     if(!q)return g("sErr").textContent="Isi pertanyaan.";
     var d={mapel:g("sM").value,kelas:g("sK").value,tipe:g("sT").value,tingkat:g("sL").value,topik:g("sTopik").value.trim(),q:q,exp:g("sX").value.trim()};
@@ -2662,7 +2675,9 @@ function openSoalForm(x){
     else{d.ans=g("sKey").value.trim();delete d.opts;}
     if(isNew){d.id=uid();d.oleh=GURU.nama;d.tgl=iso(new Date());S.soal.unshift(d);}
     else{for(var k in d)x[k]=d[k];if(!pg)delete x.opts;}
-    save();closeModal();render();toast("Soal disimpan");
+    simpanDrafSoal(kunci,null);save();
+    if(lagi){render();openSoalForm(null,{mapel:d.mapel,kelas:d.kelas,tipe:d.tipe,tingkat:d.tingkat,topik:d.topik});toast("Soal disimpan, lanjut soal berikutnya");g("sQ").focus();return;}
+    closeModal();render();toast("Soal disimpan");
   };
 }
 function bindSoal(){
